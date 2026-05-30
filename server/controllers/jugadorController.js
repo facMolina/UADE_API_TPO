@@ -1,25 +1,21 @@
 const { z } = require('zod');
-const { Jugador, Equipo } = require('../models');
+const { Jugador, Plantel, Equipo, Liga } = require('../models');
 
 const jugadorCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
   apellido: z.string().min(1, { message: 'El apellido es requerido' }).max(255),
   categoria: z.string().min(1, { message: 'La categoría es requerida' }).max(100),
-  idEquipo: z.number().int().positive().nullable().optional(),
 }).strict();
 
 const jugadorUpdateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
   apellido: z.string().min(1, { message: 'El apellido es requerido' }).max(255).optional(),
   categoria: z.string().min(1, { message: 'La categoría es requerida' }).max(100).optional(),
-  idEquipo: z.number().int().positive().nullable().optional(),
 }).strict();
 
 const getAll = async (req, res) => {
   try {
-    const jugadores = await Jugador.findAll({
-      include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
-    });
+    const jugadores = await Jugador.findAll();
     res.json(jugadores);
   } catch (error) {
     console.error('Error al obtener jugadores:', error);
@@ -30,7 +26,15 @@ const getAll = async (req, res) => {
 const getById = async (req, res) => {
   try {
     const jugador = await Jugador.findByPk(req.params.id, {
-      include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+      include: [
+        {
+          model: Plantel,
+          include: [
+            { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+            { model: Equipo, attributes: ['idEquipo', 'nombre'] },
+          ],
+        },
+      ],
     });
     if (!jugador) {
       return res.status(404).json({ error: 'Jugador no encontrado' });
@@ -47,17 +51,7 @@ const create = async (req, res) => {
   if (!validation.success) {
     return res.status(400).json({ errors: validation.error.errors });
   }
-
-  const { idEquipo } = validation.data;
-
   try {
-    if (idEquipo != null) {
-      const equipo = await Equipo.findByPk(idEquipo);
-      if (!equipo) {
-        return res.status(400).json({ error: 'El equipo especificado no existe' });
-      }
-    }
-
     const jugador = await Jugador.create(validation.data);
     res.status(201).json(jugador);
   } catch (error) {
@@ -81,15 +75,6 @@ const update = async (req, res) => {
     if (!jugador) {
       return res.status(404).json({ error: 'Jugador no encontrado' });
     }
-
-    const { idEquipo } = validation.data;
-    if (idEquipo != null) {
-      const equipo = await Equipo.findByPk(idEquipo);
-      if (!equipo) {
-        return res.status(400).json({ error: 'El equipo especificado no existe' });
-      }
-    }
-
     await jugador.update(validation.data);
     res.json(jugador);
   } catch (error) {
@@ -107,6 +92,11 @@ const destroy = async (req, res) => {
     await jugador.destroy();
     res.json({ message: 'Jugador eliminado correctamente' });
   } catch (error) {
+    if (error.name === 'SequelizeForeignKeyConstraintError') {
+      return res.status(409).json({
+        error: 'No se puede eliminar el jugador: está inscripto en una o más ligas. Retiralo del plantel primero.',
+      });
+    }
     console.error('Error al eliminar jugador:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
   }

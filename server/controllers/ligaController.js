@@ -8,8 +8,8 @@ const ligaCreateSchema = z.object({
 }).strict();
 
 const ligaUpdateSchema = z.object({
-  nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
-  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100),
+  nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
+  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100).optional(),
   descripcion: z.string().max(1000).nullable().optional(),
 }).strict();
 
@@ -36,10 +36,30 @@ const getById = async (req, res) => {
   }
 };
 
+const create = async (req, res) => {
+  const validation = ligaCreateSchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  try {
+    // estado siempre comienza como 'activa'; no se expone al admin en el body
+    const liga = await Liga.create({ ...validation.data, estado: 'activa' });
+    res.status(201).json(liga);
+  } catch (error) {
+    console.error('Error al crear liga:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
 const update = async (req, res) => {
   const validation = ligaUpdateSchema.safeParse(req.body);
   if (!validation.success) {
     return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  if (Object.keys(validation.data).length === 0) {
+    return res.status(400).json({ error: 'Debe proporcionar al menos un campo para actualizar' });
   }
 
   try {
@@ -55,21 +75,6 @@ const update = async (req, res) => {
   }
 };
 
-const create = async (req, res) => {
-  const validation = ligaCreateSchema.safeParse(req.body);
-  if (!validation.success) {
-    return res.status(400).json({ errors: validation.error.errors });
-  }
-
-  try {
-    const liga = await Liga.create(validation.data);
-    res.status(201).json(liga);
-  } catch (error) {
-    console.error('Error al crear liga:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-};
-
 const destroy = async (req, res) => {
   try {
     const liga = await Liga.findByPk(req.params.id);
@@ -81,7 +86,7 @@ const destroy = async (req, res) => {
   } catch (error) {
     if (error.name === 'SequelizeForeignKeyConstraintError') {
       return res.status(409).json({
-        error: 'No se puede eliminar la liga: tiene equipos asociados. Eliminá los equipos primero.',
+        error: 'No se puede eliminar la liga: tiene partidos asociados. Eliminá los partidos primero.',
       });
     }
     console.error('Error al eliminar liga:', error);
