@@ -147,7 +147,12 @@ async function seed() {
       console.log(partCreated ? `  Inscripto en liga: ${equipo.nombre}` : `  Ya estaba inscripto: ${equipo.nombre}`);
 
       for (const jugador of data.jugadores) {
-        // Jugador: entidad permanente, ya no tiene idEquipo
+        // Jugador: entidad permanente, ya no tiene idEquipo.
+        // findOrCreate por (nombre, apellido) asume el dataset fijo de este seed,
+        // donde todos los nombres son únicos. La idempotencia real del flujo se
+        // obtiene via DROP DATABASE + npm run seed (ver README), no via re-ejecución
+        // contra DB poblada. No se agrega unique compuesto en el modelo Jugador
+        // porque homónimos (mismo nombre+apellido) son legítimos en el dominio.
         const [j, jCreated] = await Jugador.findOrCreate({
           where: { nombre: jugador.nombre, apellido: jugador.apellido },
           defaults: jugador,
