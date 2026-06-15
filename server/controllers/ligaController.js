@@ -115,16 +115,25 @@ const clonar = async (req, res) => {
   let t;
 
   try {
+    // Quick fail antes de abrir la TX: si la liga no existe, evitamos el costo de la TX.
     const ligaOrigen = await Liga.findByPk(idOrigen);
     if (!ligaOrigen) {
       return res.status(404).json({ error: 'Liga origen no encontrada' });
     }
 
+    // TX abierta antes de las validaciones críticas: con MySQL REPEATABLE READ
+    // las lecturas dentro de la TX usan snapshot consistente, reduciendo la ventana
+    // entre validación y escritura.
+    t = await sequelize.transaction();
+
     const participaciones = await Participacion.findAll({
       where: { idLiga: idOrigen },
       include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+      transaction: t,
     });
     if (participaciones.length === 0) {
+      await t.rollback();
+      t = null;
       return res.status(409).json({ error: 'La liga origen no tiene equipos inscriptos para clonar' });
     }
 
@@ -145,6 +154,7 @@ const clonar = async (req, res) => {
         { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
         { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
       ],
+      transaction: t,
     });
 
     if (partidosPendientes.length > 0) {
@@ -156,15 +166,15 @@ const clonar = async (req, res) => {
         visitante: p.equipoVisitante?.nombre,
         fecha: p.fecha,
       }));
+      await t.rollback();
+      t = null;
       return res.status(409).json({
         error: 'No se puede clonar: hay equipos con partidos pendientes en otras ligas activas',
         conflictos,
       });
     }
 
-    const plantelOrigen = await Plantel.findAll({ where: { idLiga: idOrigen } });
-
-    t = await sequelize.transaction();
+    const plantelOrigen = await Plantel.findAll({ where: { idLiga: idOrigen }, transaction: t });
 
     const nuevaLiga = await Liga.create({ ...validation.data, estado: 'activa' }, { transaction: t });
 

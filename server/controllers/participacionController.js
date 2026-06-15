@@ -73,12 +73,23 @@ const desinscribir = async (req, res) => {
   }
 
   try {
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) {
+      return res.status(404).json({ error: 'Liga no encontrada' });
+    }
+    if (liga.estado !== 'activa') {
+      return res.status(409).json({ error: 'No se puede desinscribir un equipo de una liga finalizada' });
+    }
+
     const participacion = await Participacion.findOne({ where: { idLiga, idEquipo } });
     if (!participacion) {
       return res.status(404).json({ error: 'El equipo no está inscripto en esta liga' });
     }
 
-    // No se puede desinscribir un equipo con partidos en esta liga
+    // Bloqueo con cualquier partido (jugado o pendiente):
+    // - jugados: la Participacion contiene historial irrecuperable si se borra (CASCADE)
+    // - pendientes: quedarían partidos huérfanos en una liga donde el equipo
+    //   ya no figura como Participacion (inconsistencia referencial lógica)
     const partidos = await Partido.count({
       where: {
         idLiga,
