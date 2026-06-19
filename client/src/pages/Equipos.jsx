@@ -30,20 +30,20 @@ export function Equipos() {
   }, [])
 
   return (
-    <div className="max-w-[1280px] mx-auto px-8 py-16">
+    <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-[#fafafa] mb-2">Equipos</h1>
-        <div className="flex items-center gap-3">
-          <p className="text-[#71717a]">Todos los equipos participando en la temporada actual.</p>
-          {loading && <p className="text-[#a1a1aa] text-sm animate-pulse">Cargando directorio...</p>}
+        <h1 className="text-4xl font-bold text-[#fafafa] mb-2 tracking-tight">Equipos</h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-[#a1a1aa] text-lg font-light">Todos los equipos participando en la temporada actual.</p>
+          {loading && <p className="text-[#ffb599] text-sm font-medium animate-pulse">Cargando directorio...</p>}
         </div>
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bg-[#18181b] border border-[#27272a] rounded-xl p-6 flex flex-col items-center">
-              <Skeleton className="w-20 h-20 rounded-full mb-4" />
+            <div key={i} className="bg-[#18181b] border border-[#27272a] rounded-2xl p-6 flex flex-col items-center">
+              <Skeleton className="w-24 h-24 rounded-[1rem] mb-4" />
               <Skeleton className="h-6 w-3/4 mb-2" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -56,22 +56,24 @@ export function Equipos() {
           onRetry={fetchEquipos}
         />
       ) : teams.length === 0 ? (
-        <div className="text-center py-16 bg-[#18181b] rounded-xl border border-[#27272a]">
-          <p className="text-[#71717a]">No hay equipos registrados.</p>
+        <div className="text-center py-16 bg-[#18181b] rounded-2xl border border-[#27272a]">
+          <p className="text-[#71717a] text-lg">No hay equipos registrados.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {teams.map((team) => (
             <Link
               key={team.idEquipo}
               to={`/equipos/${team.idEquipo}`}
-              className="group bg-[#18181b] border border-[#27272a] rounded-xl p-6 hover:border-[#ffb599]/50 hover:bg-[#ffb599]/5 transition-all flex flex-col items-center text-center"
+              className="group bg-[#18181b] border border-[#27272a] rounded-2xl p-6 hover:border-[#ffb599]/50 hover:bg-[#ffb599]/[0.02] hover:-translate-y-1 hover:shadow-xl transition-all duration-300 flex flex-col items-center text-center relative overflow-hidden"
             >
-              <div className="w-20 h-20 rounded-full bg-[#27272a] group-hover:bg-[#ffb599]/20 flex items-center justify-center text-2xl font-bold text-[#a1a1aa] group-hover:text-[#ffb599] transition-colors mb-4">
+              <div className="absolute inset-0 bg-gradient-to-b from-[#ffb599]/[0.03] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+              
+              <div className="w-24 h-24 rounded-[1rem] border border-[#3f3f46] group-hover:border-[#ffb599]/30 bg-[#27272a]/50 group-hover:bg-[#ffb599]/10 flex items-center justify-center text-3xl font-black text-[#fafafa] group-hover:text-[#ffb599] transition-all duration-300 shadow-sm mb-5 group-hover:shadow-[0_0_20px_rgba(255,181,153,0.15)] group-hover:scale-105">
                 {team.nombre.substring(0, 2).toUpperCase()}
               </div>
-              <h3 className="font-bold text-lg text-[#fafafa] mb-1">{team.nombre}</h3>
-              <p className="text-[#71717a] text-sm">Entrenador: {team.entrenador || 'No asignado'}</p>
+              <h3 className="font-bold text-xl text-[#fafafa] mb-1.5 group-hover:text-[#ffb599] transition-colors">{team.nombre}</h3>
+              <p className="text-[#a1a1aa] text-sm font-medium">Entrenador: <span className="text-[#71717a] font-normal">{team.entrenador || 'No asignado'}</span></p>
             </Link>
           ))}
         </div>

@@ -7,6 +7,7 @@
     "dev": "nodemon app.js",
     "start": "node app.js",
     "seed": "node scripts/seedAdmin.js && node scripts/seedLiga.js",
+    "reseed": "node scripts/reseed.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
