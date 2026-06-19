@@ -37,7 +37,7 @@ export function Home() {
 
       {/* Próximos Partidos */}
       <section className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16">
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="font-bold text-[#fafafa] text-2xl m-0">Próximos Partidos</h2>
             {loading && <p className="text-[#a1a1aa] text-sm mt-1 animate-pulse">Buscando encuentros...</p>}

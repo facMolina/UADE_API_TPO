@@ -62,7 +62,6 @@ export function Clasificacion() {
                 <th scope="col" className="px-6 py-5 font-semibold text-center w-20">PTS</th>
                 <th scope="col" className="px-6 py-5 font-semibold text-center w-16">PJ</th>
                 <th scope="col" className="px-6 py-5 font-semibold text-center w-16">G</th>
-                <th scope="col" className="px-6 py-5 font-semibold text-center w-16">E</th>
                 <th scope="col" className="px-6 py-5 font-semibold text-center w-16">P</th>
                 <th scope="col" className="px-6 py-5 font-semibold text-center w-20">DIF</th>
               </tr>
@@ -73,7 +72,6 @@ export function Clasificacion() {
                   <tr key={`skeleton-${i}`} className="hover:bg-[#27272a]/10 transition-colors">
                     <td className="px-6 py-4"><Skeleton className="h-6 w-6 rounded-full mx-auto" /></td>
                     <td className="px-6 py-4"><div className="flex items-center gap-3"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-4 w-32" /></div></td>
-                    <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
                     <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
                     <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
                     <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
@@ -111,7 +109,6 @@ export function Clasificacion() {
                       <td className="px-6 py-4 text-center font-black text-lg text-[#ffb599]">{team.puntosTotales}</td>
                       <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PJ}</td>
                       <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PG}</td>
-                      <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PE}</td>
                       <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PP}</td>
                       <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">
                         <span className={`px-2 py-1 rounded text-xs font-bold ${team.diferenciaPuntos > 0 ? 'text-emerald-400 bg-emerald-400/10' : team.diferenciaPuntos < 0 ? 'text-red-400 bg-red-400/10' : 'text-[#a1a1aa] bg-[#27272a]/50'}`}>

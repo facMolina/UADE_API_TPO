@@ -223,7 +223,7 @@ export function AdminJugadores() {
                   <TableRow key={jugador.idJugador}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <div className="flex size-9 items-center justify-center rounded-full bg-secondary border text-xs font-bold text-muted-foreground uppercase">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-[#3f3f46] bg-[#27272a] text-xs font-bold text-[#a1a1aa] shadow-sm">
                           {jugador.nombre.charAt(0)}{jugador.apellido.charAt(0)}
                         </div>
                         <span className="font-medium">{jugador.nombre} {jugador.apellido}</span>

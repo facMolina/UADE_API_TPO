@@ -141,7 +141,7 @@ export function EquipoDetalle() {
                     <p className="text-xs font-medium text-[#a1a1aa] mt-1">{jugador.categoria} {jugador.posicion ? `• ${jugador.posicion}` : ''}</p>
                   </div>
                   {jugador.numero && (
-                    <div className="w-10 h-10 rounded-full bg-[#27272a]/50 border border-[#3f3f46]/50 flex items-center justify-center text-sm font-black text-[#fafafa]">
+                    <div className="w-10 h-10 rounded-full bg-[#27272a] border border-[#3f3f46] flex items-center justify-center font-bold text-[#fafafa] shrink-0">
                       {jugador.numero}
                     </div>
                   )}

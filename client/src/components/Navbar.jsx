@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 
 const NAV_LINKS = [
   { label: 'Inicio', path: '/' },
-  { label: 'Clasificacion', path: '/clasificacion' },
+  { label: 'Clasificación', path: '/clasificacion' },
   { label: 'Partidos', path: '/partidos' },
   { label: 'Equipos', path: '/equipos' }
 ]
