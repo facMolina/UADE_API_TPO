@@ -289,6 +289,20 @@ npm run dev
 
 - **Backend:** `http://localhost:3000`
 
+### Cambio de rama con cambios de schema
+
+`sequelize.sync()` (que corre al iniciar el server) **crea tablas nuevas pero no altera columnas de tablas existentes**. Si traés cambios de schema desde otra rama (por ejemplo cuando se introducen `Participacion`/`Plantel` o se mueven stats entre tablas), la DB local va a quedar mezclada: columnas viejas residuales en una tabla + tablas nuevas vacías. Síntoma típico: la clasificación devuelve todo en `0` aunque haya partidos jugados.
+
+Solución: dropear y recrear la DB antes de levantar el server.
+
+```bash
+mysql -u root -p -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
+npm run seed
+npm run dev
+```
+
+Aplicá este paso cada vez que hagas `git pull` o `git checkout` sobre una rama que toque modelos (`server/models/*.js`).
+
 ---
 
 ## Configuración del entorno
