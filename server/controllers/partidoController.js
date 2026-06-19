@@ -143,6 +143,15 @@ const update = async (req, res) => {
       return res.status(400).json({ error: 'No se puede modificar un partido con resultado cargado' });
     }
 
+    // Guard defensivo: en DBs migradas sin DROP+recreate, partidos viejos pueden
+    // tener idLiga = NULL. Sin este guard, los where { idLiga: partido.idLiga, ... }
+    // ejecutan idLiga IS NULL silenciosamente y devuelven el engañoso "no inscripto".
+    if (!partido.idLiga) {
+      return res.status(422).json({
+        error: 'Este partido no tiene liga asignada. Actualizalo directamente en la DB antes de continuar.',
+      });
+    }
+
     const { idLocal, idVisitante } = validation.data;
     const nuevoLocal = idLocal ?? partido.idLocal;
     const nuevoVisitante = idVisitante ?? partido.idVisitante;
@@ -209,6 +218,15 @@ const cargarResultado = async (req, res) => {
       await t.rollback();
       t = null;
       return res.status(404).json({ error: 'Partido no encontrado' });
+    }
+
+    // Guard defensivo: ver update() — partidos migrados sin DROP pueden tener idLiga NULL.
+    if (!partido.idLiga) {
+      await t.rollback();
+      t = null;
+      return res.status(422).json({
+        error: 'Este partido no tiene liga asignada. Actualizalo directamente en la DB antes de continuar.',
+      });
     }
 
     // Bloquear las filas de Participacion (stats por temporada)

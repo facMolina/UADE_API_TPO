@@ -15,7 +15,15 @@ const jugadorUpdateSchema = z.object({
 
 const getAll = async (req, res) => {
   try {
-    const jugadores = await Jugador.findAll();
+    const jugadores = await Jugador.findAll({
+      include: [{
+        model: Plantel,
+        include: [
+          { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+          { model: Equipo, attributes: ['idEquipo', 'nombre'] },
+        ],
+      }],
+    });
     res.json(jugadores);
   } catch (error) {
     console.error('Error al obtener jugadores:', error);

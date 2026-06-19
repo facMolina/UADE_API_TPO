@@ -1,6 +1,6 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
-const { Equipo, Partido, Participacion, Liga } = require('../models');
+const { Equipo, Partido, Participacion, Liga, Plantel } = require('../models');
 
 const equipoCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
@@ -123,12 +123,26 @@ const destroy = async (req, res) => {
         error: `No se puede eliminar el equipo: tiene ${totalPartidos} partido(s) asociado(s). Eliminá los partidos primero.`,
       });
     }
+    // Chequeo explícito por FK conocidas: da mensajes específicos al admin.
+    // El catch genérico abajo queda como fallback para FKs no anticipadas.
+    const totalParticipaciones = await Participacion.count({ where: { idEquipo: req.params.id } });
+    if (totalParticipaciones > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar el equipo: está inscripto en ${totalParticipaciones} liga(s). Desinscribilo primero.`,
+      });
+    }
+    const totalPlantel = await Plantel.count({ where: { idEquipo: req.params.id } });
+    if (totalPlantel > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar el equipo: tiene ${totalPlantel} jugador(es) en plantel de una o más ligas. Quitalos del plantel primero.`,
+      });
+    }
     await equipo.destroy();
     res.json({ message: 'Equipo eliminado correctamente' });
   } catch (error) {
     if (error.name === 'SequelizeForeignKeyConstraintError') {
       return res.status(409).json({
-        error: 'No se puede eliminar el equipo: está inscripto en una o más ligas. Desinscribilo primero.',
+        error: 'No se puede eliminar el equipo: tiene registros relacionados en otras tablas.',
       });
     }
     console.error('Error al eliminar equipo:', error);
