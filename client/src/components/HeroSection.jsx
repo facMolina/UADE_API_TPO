@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=2090&auto=format&fit=crop'
@@ -39,11 +40,11 @@ export function HeroSection() {
 
         {/* CTA buttons */}
         <div className="flex gap-4 items-center flex-col sm:flex-row justify-center mt-4">
-          <Button className="w-full sm:w-auto text-lg px-8 py-6 rounded-full font-semibold shadow-[0_0_20px_rgba(255,181,153,0.3)] hover:shadow-[0_0_30px_rgba(255,181,153,0.5)] transition-all">
-            Ver Clasificación
+          <Button asChild className="w-full sm:w-auto text-lg px-8 py-6 rounded-full font-semibold shadow-[0_0_20px_rgba(255,181,153,0.3)] hover:shadow-[0_0_30px_rgba(255,181,153,0.5)] transition-all">
+            <Link to="/clasificacion">Ver Clasificación</Link>
           </Button>
-          <Button variant="outline" className="w-full sm:w-auto text-lg px-8 py-6 rounded-full bg-white/5 border-white/10 hover:bg-white/10 backdrop-blur-sm transition-all">
-            Próximos Partidos
+          <Button asChild variant="outline" className="w-full sm:w-auto text-lg px-8 py-6 rounded-full bg-white/5 border-white/10 hover:bg-white/10 backdrop-blur-sm transition-all">
+            <Link to="/partidos">Próximos Partidos</Link>
           </Button>
         </div>
       </div>
