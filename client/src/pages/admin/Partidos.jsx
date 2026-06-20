@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   CircleDot,
@@ -99,6 +99,12 @@ export function AdminPartidos() {
   const [resultForm, setResultForm] = useState({ puntosLocal: '', puntosVisitante: '' })
   const [resultError, setResultError] = useState(null)
   const [savingResult, setSavingResult] = useState(false)
+
+  // Inline editing
+  const [editingId, setEditingId] = useState(null)
+  const [inlineVals, setInlineVals] = useState({ ptsLocal: '', ptsVisitante: '' })
+  const [savingInline, setSavingInline] = useState(false)
+  const localInputRef = useRef(null)
 
   // Eliminar
   const [toDelete, setToDelete] = useState(null)
@@ -259,6 +265,69 @@ export function AdminPartidos() {
     }
   }
 
+  const startInlineEdit = (partido) => {
+    setEditingId(partido.idPartido)
+    setInlineVals({
+      ptsLocal: partido.puntosLocal !== null ? String(partido.puntosLocal) : '',
+      ptsVisitante: partido.puntosVisitante !== null ? String(partido.puntosVisitante) : '',
+    })
+    // Focus the local input after render
+    setTimeout(() => localInputRef.current?.focus(), 0)
+  }
+
+  const cancelInlineEdit = () => {
+    setEditingId(null)
+    setInlineVals({ ptsLocal: '', ptsVisitante: '' })
+  }
+
+  const commitInlineEdit = async (partido, nextPartido = null) => {
+    const pl = Number(inlineVals.ptsLocal)
+    const pv = Number(inlineVals.ptsVisitante)
+    if (
+      inlineVals.ptsLocal === '' || inlineVals.ptsVisitante === '' ||
+      !Number.isInteger(pl) || !Number.isInteger(pv) ||
+      pl < 0 || pv < 0 || pl > 999 || pv > 999
+    ) {
+      toast.error('Puntajes inválidos', { description: 'Ingresá enteros entre 0 y 999.' })
+      return
+    }
+    setSavingInline(true)
+    try {
+      await cargarResultado(partido.idPartido, pl, pv)
+      setPartidos(prev => prev.map(p =>
+        p.idPartido === partido.idPartido ? { ...p, puntosLocal: pl, puntosVisitante: pv } : p
+      ))
+      toast.success('Resultado cargado', {
+        description: `${partido.equipoLocal?.nombre} ${pl} – ${pv} ${partido.equipoVisitante?.nombre}`,
+      })
+      if (nextPartido) {
+        startInlineEdit(nextPartido)
+      } else {
+        setEditingId(null)
+      }
+    } catch (err) {
+      toast.error('No se pudo guardar', { description: err.message })
+    } finally {
+      setSavingInline(false)
+    }
+  }
+
+  const handleInlineKeyDown = (e, partido, field) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      cancelInlineEdit()
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      commitInlineEdit(partido)
+    } else if (e.key === 'Tab' && field === 'visitante') {
+      // Tab from visitante: save and move to next partido
+      e.preventDefault()
+      const idx = filtered.findIndex(p => p.idPartido === partido.idPartido)
+      const nextPartido = idx !== -1 && idx < filtered.length - 1 ? filtered[idx + 1] : null
+      commitInlineEdit(partido, nextPartido)
+    }
+  }
+
   if (error) {
     return <ErrorMessage title="Error al cargar partidos" message={error} onRetry={load} />
   }
@@ -357,8 +426,10 @@ export function AdminPartidos() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map(partido => {
+                filtered.map((partido) => {
                   const jugado = partido.puntosLocal !== null
+                  const isEditing = editingId === partido.idPartido
+                  const isSaving = isEditing && savingInline
                   return (
                     <TableRow key={partido.idPartido}>
                       <TableCell className="whitespace-nowrap">
@@ -373,14 +444,56 @@ export function AdminPartidos() {
                         </p>
                       </TableCell>
                       <TableCell className="text-center">
-                        {jugado ? (
-                          <span className="font-bold tabular-nums text-[#ffb599]">
+                        {isEditing ? (
+                          <div className="flex items-center justify-center gap-1">
+                            <input
+                              ref={localInputRef}
+                              type="number"
+                              min={0}
+                              max={999}
+                              inputMode="numeric"
+                              value={inlineVals.ptsLocal}
+                              onChange={e => setInlineVals(v => ({ ...v, ptsLocal: e.target.value }))}
+                              onKeyDown={e => handleInlineKeyDown(e, partido, 'local')}
+                              disabled={isSaving}
+                              className="w-12 text-center tabular-nums font-bold text-sm bg-surface border border-border rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              aria-label={`Puntos ${partido.equipoLocal?.nombre}`}
+                            />
+                            {isSaving
+                              ? <Loader2 className="size-3 animate-spin text-muted-foreground shrink-0" />
+                              : <span className="text-muted-foreground text-xs select-none">–</span>
+                            }
+                            <input
+                              type="number"
+                              min={0}
+                              max={999}
+                              inputMode="numeric"
+                              value={inlineVals.ptsVisitante}
+                              onChange={e => setInlineVals(v => ({ ...v, ptsVisitante: e.target.value }))}
+                              onKeyDown={e => handleInlineKeyDown(e, partido, 'visitante')}
+                              disabled={isSaving}
+                              className="w-12 text-center tabular-nums font-bold text-sm bg-surface border border-border rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              aria-label={`Puntos ${partido.equipoVisitante?.nombre}`}
+                            />
+                          </div>
+                        ) : jugado ? (
+                          <button
+                            onClick={() => startInlineEdit(partido)}
+                            className="font-bold tabular-nums text-[#ffb599] hover:underline cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary rounded px-1"
+                            title="Clic para editar resultado"
+                          >
                             {partido.puntosLocal} - {partido.puntosVisitante}
-                          </span>
+                          </button>
                         ) : (
-                          <Badge variant="outline" className="text-amber-400 border-amber-400/30 bg-amber-400/5">
-                            Pendiente
-                          </Badge>
+                          <button
+                            onClick={() => startInlineEdit(partido)}
+                            className="focus:outline-none rounded"
+                            title="Clic para cargar resultado"
+                          >
+                            <Badge variant="outline" className="text-amber-400 border-amber-400/30 bg-amber-400/5 cursor-pointer hover:bg-amber-400/10 transition-colors">
+                              Pendiente
+                            </Badge>
+                          </button>
                         )}
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
