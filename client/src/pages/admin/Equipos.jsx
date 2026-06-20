@@ -202,14 +202,18 @@ export function AdminEquipos() {
                             : 'Creá el primer equipo para empezar a armar la liga.'}
                         </EmptyDescription>
                       </EmptyHeader>
-                      {!search && (
-                        <EmptyContent>
+                      <EmptyContent>
+                        {search ? (
+                          <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+                            Limpiar búsqueda
+                          </Button>
+                        ) : (
                           <Button onClick={openCreate} size="sm">
                             <Plus />
                             Nuevo equipo
                           </Button>
-                        </EmptyContent>
-                      )}
+                        )}
+                      </EmptyContent>
                     </Empty>
                   </TableCell>
                 </TableRow>

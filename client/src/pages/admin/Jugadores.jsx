@@ -207,14 +207,18 @@ export function AdminJugadores() {
                             : 'Registrá jugadores para poder armar los planteles.'}
                         </EmptyDescription>
                       </EmptyHeader>
-                      {!search && (
-                        <EmptyContent>
+                      <EmptyContent>
+                        {search ? (
+                          <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+                            Limpiar búsqueda
+                          </Button>
+                        ) : (
                           <Button onClick={openCreate} size="sm">
                             <Plus />
                             Nuevo jugador
                           </Button>
-                        </EmptyContent>
-                      )}
+                        )}
+                      </EmptyContent>
                     </Empty>
                   </TableCell>
                 </TableRow>
