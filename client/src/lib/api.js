@@ -12,6 +12,12 @@ export class ApiError extends Error {
 }
 
 // --- Sesión (token JWT) ---
+//
+// Trade-off de seguridad: el JWT se persiste en localStorage. Esto lo deja
+// expuesto a XSS — cualquier script inyectado en la página puede leer el
+// token. Las alternativas (cookies httpOnly + endpoint de refresh) son más
+// seguras pero requieren cambios sustanciales en el backend.
+// Para este TPO el riesgo es asumido. Documentar antes de pasar a prod real.
 
 export function readStoredAuth() {
   try {
@@ -39,15 +45,15 @@ function extractErrorMessage(data, fallback) {
   return fallback
 }
 
-export async function fetchFromApi(endpoint, options = {}) {
-  const auth = readStoredAuth()
+// Núcleo interno: hace la request, parsea la respuesta y traduce errores HTTP
+// en ApiError. No conoce de auth (eso lo agrega quien lo invoca).
+async function rawFetch(endpoint, options) {
   let response
   try {
     response = await fetch(`${API_URL}${endpoint}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
         ...options.headers,
       },
     })
@@ -63,24 +69,46 @@ export async function fetchFromApi(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    // Token vencido o inválido en una ruta protegida: cerrar sesión
-    if ((response.status === 401 || response.status === 403) && auth?.token && endpoint !== '/auth/login') {
-      window.dispatchEvent(new CustomEvent('auth:expired'))
-    }
     throw new ApiError(
       extractErrorMessage(data, `Error ${response.status}: ${response.statusText}`),
       response.status,
       data,
     )
   }
-
   return data
+}
+
+// fetchPublic — para endpoints que NO requieren auth (clasificación, listados
+// públicos, etc.). No envía Authorization, no escucha auth:expired.
+export async function fetchPublic(endpoint, options = {}) {
+  return rawFetch(endpoint, options)
+}
+
+// fetchProtected — para endpoints que requieren JWT. Inyecta Authorization
+// si hay token, y dispara auth:expired ante 401/403 para que la UI redirija.
+export async function fetchProtected(endpoint, options = {}) {
+  const auth = readStoredAuth()
+  try {
+    return await rawFetch(endpoint, {
+      ...options,
+      headers: {
+        ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}),
+        ...options.headers,
+      },
+    })
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403) && auth?.token) {
+      window.dispatchEvent(new CustomEvent('auth:expired'))
+    }
+    throw err
+  }
 }
 
 // --- Auth ---
 
 export async function login(usuario, password) {
-  return fetchFromApi('/auth/login', {
+  // El login no envía Authorization (todavía no hay token). fetchPublic alcanza.
+  return fetchPublic('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ usuario, password }),
   })
@@ -89,39 +117,39 @@ export async function login(usuario, password) {
 // --- Ligas ---
 
 export async function getLigas() {
-  return fetchFromApi('/ligas')
+  return fetchPublic('/ligas')
 }
 
 export async function getLigaById(id) {
-  return fetchFromApi(`/ligas/${id}`)
+  return fetchPublic(`/ligas/${id}`)
 }
 
 export async function createLiga(data) {
-  return fetchFromApi('/ligas', { method: 'POST', body: JSON.stringify(data) })
+  return fetchProtected('/ligas', { method: 'POST', body: JSON.stringify(data) })
 }
 
 export async function updateLiga(id, data) {
-  return fetchFromApi(`/ligas/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return fetchProtected(`/ligas/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
 export async function deleteLiga(id) {
-  return fetchFromApi(`/ligas/${id}`, { method: 'DELETE' })
+  return fetchProtected(`/ligas/${id}`, { method: 'DELETE' })
 }
 
 export async function clonarLiga(id, data) {
-  return fetchFromApi(`/ligas/${id}/clonar`, { method: 'POST', body: JSON.stringify(data) })
+  return fetchProtected(`/ligas/${id}/clonar`, { method: 'POST', body: JSON.stringify(data) })
 }
 
 export async function finalizarLiga(id) {
-  return fetchFromApi(`/ligas/${id}/finalizar`, { method: 'POST' })
+  return fetchProtected(`/ligas/${id}/finalizar`, { method: 'POST' })
 }
 
 export async function getLigaActiva() {
   try {
-    return await fetchFromApi('/ligas/activa')
+    return await fetchPublic('/ligas/activa')
   } catch (err) {
     // Fallback: backend viejo sin endpoint /ligas/activa.
-    if (err.message?.includes('404') || err.message?.includes('Not Found')) {
+    if (err.status === 404 || err.message?.includes('Not Found')) {
       const ligas = await getLigas()
       const activas = ligas.filter(l => l.estado === 'activa')
       return activas[0] || ligas[0] || null
@@ -133,85 +161,85 @@ export async function getLigaActiva() {
 // --- Participaciones ---
 
 export async function getParticipaciones(idLiga) {
-  return fetchFromApi(`/ligas/${idLiga}/participaciones`)
+  return fetchPublic(`/ligas/${idLiga}/participaciones`)
 }
 
 export async function inscribirEquipo(idLiga, idEquipo) {
-  return fetchFromApi(`/ligas/${idLiga}/participaciones`, {
+  return fetchProtected(`/ligas/${idLiga}/participaciones`, {
     method: 'POST',
     body: JSON.stringify({ idEquipo }),
   })
 }
 
 export async function desinscribirEquipo(idLiga, idEquipo) {
-  return fetchFromApi(`/ligas/${idLiga}/participaciones/${idEquipo}`, { method: 'DELETE' })
+  return fetchProtected(`/ligas/${idLiga}/participaciones/${idEquipo}`, { method: 'DELETE' })
 }
 
 // --- Plantel ---
 
 export async function getPlantel(idLiga) {
-  return fetchFromApi(`/ligas/${idLiga}/plantel`)
+  return fetchPublic(`/ligas/${idLiga}/plantel`)
 }
 
 export async function agregarAlPlantel(idLiga, idJugador, idEquipo) {
-  return fetchFromApi(`/ligas/${idLiga}/plantel`, {
+  return fetchProtected(`/ligas/${idLiga}/plantel`, {
     method: 'POST',
     body: JSON.stringify({ idJugador, idEquipo }),
   })
 }
 
 export async function quitarDelPlantel(idLiga, idJugador) {
-  return fetchFromApi(`/ligas/${idLiga}/plantel/${idJugador}`, { method: 'DELETE' })
+  return fetchProtected(`/ligas/${idLiga}/plantel/${idJugador}`, { method: 'DELETE' })
 }
 
 // --- Clasificación ---
 
 export async function getClasificacion(idLiga) {
-  return fetchFromApi(`/clasificacion?idLiga=${idLiga}`)
+  return fetchPublic(`/clasificacion?idLiga=${idLiga}`)
 }
 
 // --- Equipos ---
 
 export async function getEquipos() {
-  return fetchFromApi('/equipos')
+  return fetchPublic('/equipos')
 }
 
 export async function getEquipoById(id) {
-  return fetchFromApi(`/equipos/${id}`)
+  return fetchPublic(`/equipos/${id}`)
 }
 
 export async function createEquipo(data) {
-  return fetchFromApi('/equipos', { method: 'POST', body: JSON.stringify(data) })
+  return fetchProtected('/equipos', { method: 'POST', body: JSON.stringify(data) })
 }
 
 export async function updateEquipo(id, data) {
-  return fetchFromApi(`/equipos/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return fetchProtected(`/equipos/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
 export async function deleteEquipo(id) {
-  return fetchFromApi(`/equipos/${id}`, { method: 'DELETE' })
+  return fetchProtected(`/equipos/${id}`, { method: 'DELETE' })
 }
 
 // --- Jugadores ---
 
 export async function getJugadores() {
-  return fetchFromApi('/jugadores')
+  return fetchPublic('/jugadores')
 }
 
 export async function getJugadorById(id) {
-  return fetchFromApi(`/jugadores/${id}`)
+  return fetchPublic(`/jugadores/${id}`)
 }
 
 export async function createJugador(data) {
-  return fetchFromApi('/jugadores', { method: 'POST', body: JSON.stringify(data) })
+  return fetchProtected('/jugadores', { method: 'POST', body: JSON.stringify(data) })
 }
 
 export async function updateJugador(id, data) {
-  return fetchFromApi(`/jugadores/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return fetchProtected(`/jugadores/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
 export async function deleteJugador(id) {
-  return fetchFromApi(`/jugadores/${id}`, { method: 'DELETE' })
+  return fetchProtected(`/jugadores/${id}`, { method: 'DELETE' })
 }
 
 // --- Partidos ---
@@ -224,27 +252,27 @@ export async function getPartidos(filters = {}) {
 
   const query = queryParams.toString()
   const url = query ? `/partidos?${query}` : '/partidos'
-  return fetchFromApi(url)
+  return fetchPublic(url)
 }
 
 export async function getPartidoById(id) {
-  return fetchFromApi(`/partidos/${id}`)
+  return fetchPublic(`/partidos/${id}`)
 }
 
 export async function createPartido(data) {
-  return fetchFromApi('/partidos', { method: 'POST', body: JSON.stringify(data) })
+  return fetchProtected('/partidos', { method: 'POST', body: JSON.stringify(data) })
 }
 
 export async function updatePartido(id, data) {
-  return fetchFromApi(`/partidos/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return fetchProtected(`/partidos/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
 export async function deletePartido(id) {
-  return fetchFromApi(`/partidos/${id}`, { method: 'DELETE' })
+  return fetchProtected(`/partidos/${id}`, { method: 'DELETE' })
 }
 
 export async function cargarResultado(id, puntosLocal, puntosVisitante) {
-  return fetchFromApi(`/partidos/${id}/resultado`, {
+  return fetchProtected(`/partidos/${id}/resultado`, {
     method: 'POST',
     body: JSON.stringify({ puntosLocal, puntosVisitante }),
   })

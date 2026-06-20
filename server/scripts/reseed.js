@@ -1,6 +1,13 @@
 const sequelize = require('../config/database');
 const { Liga, Equipo, Jugador, Participacion, Plantel, Partido } = require('../models');
 
+// Guardia contra ejecución accidental en producción.
+// Este script borra TODO el contenido de la DB. NUNCA debe correrse en prod.
+if (process.env.NODE_ENV === 'production') {
+  console.error('reseed.js es un script destructivo (drop+seed). No se permite ejecutar en producción.');
+  process.exit(1);
+}
+
 const equiposData = [
   {
     nombre: 'Halcones Rojos',
