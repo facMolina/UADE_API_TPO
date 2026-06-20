@@ -76,21 +76,22 @@ export function AdminLigaDetalle() {
   const [removing, setRemoving] = useState(false)
 
   const [generandoFixture, setGenerandoFixture] = useState(false)
+  const [confirmGenerarFixture, setConfirmGenerarFixture] = useState(false)
 
-  const handleGenerarFixture = async () => {
+  const openGenerarFixture = () => {
     if (participaciones.length < 2) {
       toast.error('Se necesitan al menos 2 equipos para generar un fixture.')
       return
     }
-    if (!window.confirm('¿Seguro que querés generar el fixture? Se borrarán los partidos existentes de esta liga (si los hay).')) {
-      return
-    }
-    
+    setConfirmGenerarFixture(true)
+  }
+
+  const handleGenerarFixture = async () => {
+    setConfirmGenerarFixture(false)
     setGenerandoFixture(true)
     try {
       const res = await generarFixture(idLiga)
       toast.success(res.message || 'Fixture generado correctamente.')
-      // No necesitamos recargar participaciones, solo avisar.
     } catch (err) {
       toast.error(err.message || 'Error al generar fixture.')
     } finally {
@@ -230,7 +231,7 @@ export function AdminLigaDetalle() {
             <h1 className="text-3xl font-bold tracking-tight">{liga.nombre}</h1>
             <EstadoLigaBadge estado={liga.estado} />
             {esActiva && (
-              <Button onClick={handleGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="ml-auto" variant="outline">
+              <Button onClick={openGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="ml-auto" variant="outline">
                 {generandoFixture ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Calendar className="mr-2 size-4" />}
                 Generar Fixture
               </Button>

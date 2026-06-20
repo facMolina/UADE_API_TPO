@@ -405,14 +405,29 @@ const generarFixture = async (req, res) => {
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
 
-    const participaciones = await Participacion.findAll({ where: { idLiga } });
-    const equipos = participaciones.map((p) => p.idEquipo);
-
-    if (equipos.length < 2) {
-      return res.status(400).json({ error: 'Se necesitan al menos 2 equipos para generar un fixture' });
+    if (liga.estado === 'finalizada') {
+      return res.status(409).json({ error: 'No se puede generar fixture de una liga finalizada' });
     }
 
     t = await sequelize.transaction();
+
+    const participaciones = await Participacion.findAll({ where: { idLiga }, transaction: t });
+    const equipos = participaciones.map((p) => p.idEquipo);
+
+    if (equipos.length < 2) {
+      await t.rollback();
+      return res.status(400).json({ error: 'Se necesitan al menos 2 equipos para generar un fixture' });
+    }
+
+    const partidosJugados = await Partido.count({
+      where: { idLiga, puntosLocal: { [Op.not]: null } },
+      transaction: t,
+    });
+
+    if (partidosJugados > 0) {
+      await t.rollback();
+      return res.status(409).json({ error: 'No se puede regenerar el fixture porque ya existen partidos con resultados.' });
+    }
 
     // Limpiar partidos existentes para la liga
     await Partido.destroy({ where: { idLiga }, transaction: t });
@@ -429,13 +444,6 @@ const generarFixture = async (req, res) => {
     const nuevosPartidos = [];
 
     let fechaDate = new Date();
-
-    const formatDate = (d) => {
-      const anio = d.getFullYear();
-      const mes = String(d.getMonth() + 1).padStart(2, '0');
-      const dia = String(d.getDate()).padStart(2, '0');
-      return `${anio}-${mes}-${dia}`;
-    };
 
     for (let i = 0; i < totalFechas; i++) {
       for (let j = 0; j < mitad; j++) {
