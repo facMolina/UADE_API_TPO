@@ -31,6 +31,26 @@ const getAll = async (req, res) => {
   }
 };
 
+// GET /ligas/activa — devuelve la liga activa con más equipos inscriptos.
+// Evita que el cliente haga fan-out de N requests para descubrirla.
+const getActiva = async (req, res) => {
+  try {
+    const ligas = await Liga.findAll({
+      where: { estado: 'activa' },
+      include: [{ model: Participacion, attributes: ['idEquipo'] }],
+    });
+    if (ligas.length === 0) {
+      return res.status(404).json({ error: 'No hay ligas activas' });
+    }
+    ligas.sort((a, b) => (b.Participacions?.length || 0) - (a.Participacions?.length || 0));
+    const { Participacions, ...liga } = ligas[0].toJSON();
+    res.json(liga);
+  } catch (error) {
+    console.error('Error al obtener liga activa:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
 const getById = async (req, res) => {
   try {
     const liga = await Liga.findByPk(req.params.id);
@@ -372,4 +392,4 @@ const finalizar = async (req, res) => {
   }
 };
 
-module.exports = { getAll, getById, create, update, destroy, clonar, finalizar };
+module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar };

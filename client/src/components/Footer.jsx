@@ -9,13 +9,12 @@ export function Footer() {
         </span>
         <nav className="flex gap-6">
           {FOOTER_LINKS.map((link) => (
-            <a
+            <span
               key={link}
-              href="#"
-              className="text-[#71717a] text-sm hover:text-[#fafafa] transition-colors"
+              className="text-[#71717a] text-sm"
             >
               {link}
-            </a>
+            </span>
           ))}
         </nav>
       </div>

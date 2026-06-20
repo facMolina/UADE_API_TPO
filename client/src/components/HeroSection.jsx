@@ -1,7 +1,6 @@
 import { Button } from '@/components/ui/button'
 
-// Figma asset — valid for 7 days from generation. Replace with a local asset for production.
-const HERO_IMAGE = 'https://www.figma.com/api/mcp/asset/b87670ad-6944-4018-ba23-39696b5ee833'
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=2090&auto=format&fit=crop'
 
 export function HeroSection() {
   return (
