@@ -122,6 +122,10 @@ const equiposData = [
 ];
 
 async function reseed() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('Abortando: reseed no puede ejecutarse en producción.');
+    process.exit(1);
+  }
   try {
     await sequelize.authenticate();
     console.log('ConexiÃ³n establecida.');
