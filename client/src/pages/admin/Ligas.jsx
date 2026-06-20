@@ -237,8 +237,9 @@ export function AdminLigas() {
                     <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                     <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-52" /></TableCell>
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
-                  </TableRow>
-                ))
+                    </TableRow>
+                  )
+                })
               ) : ligas.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="p-0">
@@ -258,31 +259,32 @@ export function AdminLigas() {
                   </TableCell>
                 </TableRow>
               ) : (
-                ligas.map(liga => (
-                  <TableRow
-                    key={liga.idLiga}
-                    className="cursor-pointer"
-                    onClick={() => navigate(`/admin/ligas/${liga.idLiga}`)}
-                    tabIndex={0}
-                    role="button"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        navigate('/admin/ligas/' + liga.idLiga)
-                      }
-                    }}
-                  >
-                    <TableCell>
-                      <span className="font-medium hover:text-[#ffb599] transition-colors">
-                        {liga.nombre}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{liga.temporada}</TableCell>
-                    <TableCell><EstadoLigaBadge estado={liga.estado} /></TableCell>
-                    <TableCell className="hidden md:table-cell text-muted-foreground max-w-xs truncate">
-                      {liga.descripcion || '—'}
-                    </TableCell>
-                    <TableCell className="text-right" onClick={e => e.stopPropagation()}>
+                ligas.map(liga => {
+                  const urlLiga = `/admin/ligas/${liga.idLiga}`
+                  return (
+                    <TableRow
+                      key={liga.idLiga}
+                      className="cursor-pointer"
+                      onClick={() => navigate(urlLiga)}
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          navigate(urlLiga)
+                        }
+                      }}
+                    >
+                      <TableCell>
+                        <span className="font-medium hover:text-[#ffb599] transition-colors">
+                          {liga.nombre}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{liga.temporada}</TableCell>
+                      <TableCell><EstadoLigaBadge estado={liga.estado} /></TableCell>
+                      <TableCell className="hidden md:table-cell text-muted-foreground max-w-xs truncate">
+                        {liga.descripcion || '—'}
+                      </TableCell>
+                      <TableCell className="text-right" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${liga.nombre}`}>
@@ -318,8 +320,9 @@ export function AdminLigas() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
-                  </TableRow>
-                ))
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>
