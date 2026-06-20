@@ -277,3 +277,8 @@ export async function cargarResultado(id, puntosLocal, puntosVisitante) {
     body: JSON.stringify({ puntosLocal, puntosVisitante }),
   })
 }
+
+
+export async function generarFixture(id) {
+  return fetchFromApi(`/ligas/${id}/fixture`, { method: 'POST' })
+}

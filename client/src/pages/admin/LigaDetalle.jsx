@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Calendar } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -12,6 +12,7 @@ import {
   desinscribirEquipo,
   agregarAlPlantel,
   quitarDelPlantel,
+  generarFixture,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -73,6 +74,29 @@ export function AdminLigaDetalle() {
   const [agregando, setAgregando] = useState(false)
   const [toRemove, setToRemove] = useState(null)
   const [removing, setRemoving] = useState(false)
+
+  const [generandoFixture, setGenerandoFixture] = useState(false)
+
+  const handleGenerarFixture = async () => {
+    if (participaciones.length < 2) {
+      toast.error('Se necesitan al menos 2 equipos para generar un fixture.')
+      return
+    }
+    if (!window.confirm('¿Seguro que querés generar el fixture? Se borrarán los partidos existentes de esta liga (si los hay).')) {
+      return
+    }
+    
+    setGenerandoFixture(true)
+    try {
+      const res = await generarFixture(idLiga)
+      toast.success(res.message || 'Fixture generado correctamente.')
+      // No necesitamos recargar participaciones, solo avisar.
+    } catch (err) {
+      toast.error(err.message || 'Error al generar fixture.')
+    } finally {
+      setGenerandoFixture(false)
+    }
+  }
 
   const load = useCallback(() => {
     setLoading(true)
@@ -202,9 +226,15 @@ export function AdminLigaDetalle() {
             <Skeleton className="h-4 w-48" />
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full">
             <h1 className="text-3xl font-bold tracking-tight">{liga.nombre}</h1>
             <EstadoLigaBadge estado={liga.estado} />
+            {esActiva && (
+              <Button onClick={handleGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="ml-auto" variant="outline">
+                {generandoFixture ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Calendar className="mr-2 size-4" />}
+                Generar Fixture
+              </Button>
+            )}
           </div>
         )}
         {!loading && (

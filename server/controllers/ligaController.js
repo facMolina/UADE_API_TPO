@@ -392,4 +392,86 @@ const finalizar = async (req, res) => {
   }
 };
 
-module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar };
+
+// POST /ligas/:id/fixture
+// Genera el fixture de todos contra todos. Si ya hay partidos para la liga, los elimina y recrea.
+const generarFixture = async (req, res) => {
+  const idLiga = Number(req.params.id);
+  let t;
+
+  try {
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) {
+      return res.status(404).json({ error: 'Liga no encontrada' });
+    }
+
+    const participaciones = await Participacion.findAll({ where: { idLiga } });
+    const equipos = participaciones.map((p) => p.idEquipo);
+
+    if (equipos.length < 2) {
+      return res.status(400).json({ error: 'Se necesitan al menos 2 equipos para generar un fixture' });
+    }
+
+    t = await sequelize.transaction();
+
+    // Limpiar partidos existentes para la liga
+    await Partido.destroy({ where: { idLiga }, transaction: t });
+
+    // Algoritmo Round-Robin
+    let equiposIds = [...equipos];
+    // Si impar, añadir un dummy
+    if (equiposIds.length % 2 !== 0) {
+      equiposIds.push(null);
+    }
+
+    const totalFechas = equiposIds.length - 1;
+    const mitad = equiposIds.length / 2;
+    const nuevosPartidos = [];
+
+    let fechaDate = new Date();
+
+    const formatDate = (d) => {
+      const anio = d.getFullYear();
+      const mes = String(d.getMonth() + 1).padStart(2, '0');
+      const dia = String(d.getDate()).padStart(2, '0');
+      return `${anio}-${mes}-${dia}`;
+    };
+
+    for (let i = 0; i < totalFechas; i++) {
+      for (let j = 0; j < mitad; j++) {
+        const local = equiposIds[j];
+        const visitante = equiposIds[equiposIds.length - 1 - j];
+
+        // Si ninguno es el dummy (libre)
+        if (local !== null && visitante !== null) {
+          nuevosPartidos.push({
+            idLiga,
+            idLocal: local,
+            idVisitante: visitante,
+            fecha: formatDate(fechaDate),
+            hora: '00:00:00',
+            lugar: 'A definir',
+          });
+        }
+      }
+
+      // Rotar equipos (mantener índice 0 fijo)
+      equiposIds.splice(1, 0, equiposIds.pop());
+
+      // Incrementar fecha por defecto en 7 días
+      fechaDate.setDate(fechaDate.getDate() + 7);
+    }
+
+    await Partido.bulkCreate(nuevosPartidos, { transaction: t });
+    await t.commit();
+    t = null;
+
+    res.status(201).json({ message: 'Fixture generado correctamente', partidosGenerados: nuevosPartidos.length });
+  } catch (error) {
+    if (t) await t.rollback();
+    console.error('Error al generar fixture:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar, generarFixture };
