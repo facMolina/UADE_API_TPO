@@ -7,6 +7,7 @@ const authenticateJWT = require('../middleware/auth');
 const validateId = require('../middleware/validateId');
 
 router.get('/', ligaController.getAll);
+router.get('/activa', ligaController.getActiva);
 router.get('/:id', validateId, ligaController.getById);
 router.post('/', authenticateJWT, ligaController.create);
 router.put('/:id', validateId, authenticateJWT, ligaController.update);

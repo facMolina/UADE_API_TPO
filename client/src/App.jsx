@@ -1,10 +1,26 @@
+import { Navbar } from '@/components/Navbar'
+import { Footer } from '@/components/Footer'
+import { Routes, Route } from 'react-router-dom'
+import { Home } from '@/pages/Home'
+import { Clasificacion } from '@/pages/Clasificacion'
+import { Partidos } from '@/pages/Partidos'
+import { Equipos } from '@/pages/Equipos'
+import { EquipoDetalle } from '@/pages/EquipoDetalle'
+
 export default function App() {
   return (
-    <div className="flex items-center justify-center h-screen bg-gradient-to-b from-gray-900 to-gray-800">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-orange-600 mb-4">Liga de Básquet - Setup Listo</h1>
-        <p className="text-xl text-gray-300">Frontend con React + Vite + Tailwind CSS</p>
-      </div>
+    <div className="min-h-screen bg-[#09090b] flex flex-col">
+      <Navbar />
+      <main className="flex-1">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/clasificacion" element={<Clasificacion />} />
+          <Route path="/partidos" element={<Partidos />} />
+          <Route path="/equipos" element={<Equipos />} />
+          <Route path="/equipos/:id" element={<EquipoDetalle />} />
+        </Routes>
+      </main>
+      <Footer />
     </div>
   )
 }
