@@ -18,7 +18,13 @@ const getAll = async (req, res) => {
     const { sort, order, equipo, temporada, categoria } = req.query;
 
     const where = {};
-    if (categoria) where.categoria = categoria;
+    if (categoria) {
+      const categoriasPermitidas = ['Mayores', 'U19', 'U17'];
+      if (!categoriasPermitidas.includes(categoria)) {
+        return res.status(400).json({ error: 'Categoria no valida. Valores permitidos: Mayores, U19, U17' });
+      }
+      where.categoria = categoria;
+    }
 
     // Build Plantel include with optional filters
     const plantelInclude = {
@@ -37,7 +43,7 @@ const getAll = async (req, res) => {
       model: Equipo,
       attributes: ['idEquipo', 'nombre'],
     };
-    if (equipo) equipoInclude.where = { idEquipo: equipo };
+    if (equipo) equipoInclude.where = { idEquipo: parseInt(equipo, 10) };
 
     plantelInclude.include = [ligaInclude, equipoInclude];
 

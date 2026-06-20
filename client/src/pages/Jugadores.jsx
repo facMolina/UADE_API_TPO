@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { getJugadores, getEquipos, getLigas } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
