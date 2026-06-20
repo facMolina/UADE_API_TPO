@@ -263,6 +263,14 @@ export function AdminLigas() {
                     key={liga.idLiga}
                     className="cursor-pointer"
                     onClick={() => navigate(`/admin/ligas/${liga.idLiga}`)}
+                    tabIndex={0}
+                    role="button"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        navigate('/admin/ligas/' + liga.idLiga)
+                      }
+                    }}
                   >
                     <TableCell>
                       <span className="font-medium hover:text-[#ffb599] transition-colors">
