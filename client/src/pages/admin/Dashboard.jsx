@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ErrorMessage } from '@/components/ui/error-message'
+import { OnboardingCard } from '@/components/admin/OnboardingCard'
 
 const STATS = [
   { key: 'equipos', label: 'Equipos', icon: Users },
@@ -51,6 +52,11 @@ export function AdminDashboard() {
   if (error) {
     return <ErrorMessage title="Error al cargar el dashboard" message={error} onRetry={load} />
   }
+
+  if (!loading && !error && data?.equipos === 0 && !data?.ligaActiva) {
+    return <OnboardingCard />
+  }
+
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
