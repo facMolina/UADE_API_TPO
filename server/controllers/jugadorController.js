@@ -15,14 +15,41 @@ const jugadorUpdateSchema = z.object({
 
 const getAll = async (req, res) => {
   try {
+    const { sort, order, equipo, temporada, categoria } = req.query;
+
+    const where = {};
+    if (categoria) where.categoria = categoria;
+
+    // Build Plantel include with optional filters
+    const plantelInclude = {
+      model: Plantel,
+      required: !!(equipo || temporada),
+      include: [],
+    };
+
+    const ligaInclude = {
+      model: Liga,
+      attributes: ['idLiga', 'nombre', 'temporada', 'estado'],
+    };
+    if (temporada) ligaInclude.where = { temporada };
+
+    const equipoInclude = {
+      model: Equipo,
+      attributes: ['idEquipo', 'nombre'],
+    };
+    if (equipo) equipoInclude.where = { idEquipo: equipo };
+
+    plantelInclude.include = [ligaInclude, equipoInclude];
+
+    const allowedSortFields = ['nombre', 'apellido', 'categoria', 'torneosJugados'];
+    const sortField = allowedSortFields.includes(sort) ? sort : 'apellido';
+    const sortOrder = order && order.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+
     const jugadores = await Jugador.findAll({
-      include: [{
-        model: Plantel,
-        include: [
-          { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
-          { model: Equipo, attributes: ['idEquipo', 'nombre'] },
-        ],
-      }],
+      where,
+      include: [plantelInclude],
+      order: [[sortField, sortOrder]],
+      distinct: true,
     });
     res.json(jugadores);
   } catch (error) {
