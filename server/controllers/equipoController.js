@@ -1,17 +1,15 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
-const { Equipo, Jugador, Partido, Liga } = require('../models');
+const { Equipo, Partido, Participacion, Liga, Plantel } = require('../models');
 
 const equipoCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
   entrenador: z.string().min(1, { message: 'El entrenador es requerido' }).max(255),
-  idLiga: z.number().int().positive({ message: 'idLiga debe ser un entero positivo' }),
 }).strict();
 
 const equipoUpdateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
   entrenador: z.string().min(1, { message: 'El entrenador es requerido' }).max(255).optional(),
-  idLiga: z.number().int().positive({ message: 'idLiga debe ser un entero positivo' }).optional(),
 }).strict();
 
 const getAll = async (req, res) => {
@@ -28,7 +26,10 @@ const getById = async (req, res) => {
   try {
     const equipo = await Equipo.findByPk(req.params.id, {
       include: [
-        { model: Jugador },
+        {
+          model: Participacion,
+          include: [{ model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] }],
+        },
         {
           model: Partido,
           as: 'partidosLocal',
@@ -65,10 +66,6 @@ const create = async (req, res) => {
   }
 
   try {
-    const liga = await Liga.findByPk(validation.data.idLiga);
-    if (!liga) {
-      return res.status(400).json({ error: 'La liga especificada no existe' });
-    }
     const existe = await Equipo.findOne({ where: { nombre: validation.data.nombre } });
     if (existe) {
       return res.status(409).json({ error: 'Ya existe un equipo con ese nombre' });
@@ -104,12 +101,6 @@ const update = async (req, res) => {
         return res.status(409).json({ error: 'Ya existe un equipo con ese nombre' });
       }
     }
-    if (validation.data.idLiga) {
-      const liga = await Liga.findByPk(validation.data.idLiga);
-      if (!liga) {
-        return res.status(400).json({ error: 'La liga especificada no existe' });
-      }
-    }
     await equipo.update(validation.data);
     res.json(equipo);
   } catch (error) {
@@ -132,17 +123,28 @@ const destroy = async (req, res) => {
         error: `No se puede eliminar el equipo: tiene ${totalPartidos} partido(s) asociado(s). Eliminá los partidos primero.`,
       });
     }
-    const t = await Equipo.sequelize.transaction();
-    try {
-      await Jugador.update({ idEquipo: null }, { where: { idEquipo: req.params.id }, transaction: t });
-      await equipo.destroy({ transaction: t });
-      await t.commit();
-    } catch (txError) {
-      await t.rollback();
-      throw txError;
+    // Chequeo explícito por FK conocidas: da mensajes específicos al admin.
+    // El catch genérico abajo queda como fallback para FKs no anticipadas.
+    const totalParticipaciones = await Participacion.count({ where: { idEquipo: req.params.id } });
+    if (totalParticipaciones > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar el equipo: está inscripto en ${totalParticipaciones} liga(s). Desinscribilo primero.`,
+      });
     }
+    const totalPlantel = await Plantel.count({ where: { idEquipo: req.params.id } });
+    if (totalPlantel > 0) {
+      return res.status(409).json({
+        error: `No se puede eliminar el equipo: tiene ${totalPlantel} jugador(es) en plantel de una o más ligas. Quitalos del plantel primero.`,
+      });
+    }
+    await equipo.destroy();
     res.json({ message: 'Equipo eliminado correctamente' });
   } catch (error) {
+    if (error.name === 'SequelizeForeignKeyConstraintError') {
+      return res.status(409).json({
+        error: 'No se puede eliminar el equipo: tiene registros relacionados en otras tablas.',
+      });
+    }
     console.error('Error al eliminar equipo:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
   }

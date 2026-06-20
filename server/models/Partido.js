@@ -7,6 +7,14 @@ const Partido = sequelize.define('Partido', {
     primaryKey: true,
     autoIncrement: true,
   },
+  idLiga: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: {
+      model: 'ligas',
+      key: 'idLiga',
+    },
+  },
   fecha: {
     type: DataTypes.DATEONLY,
     allowNull: false,

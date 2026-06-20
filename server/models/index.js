@@ -3,22 +3,42 @@ const Usuario = require('./Usuario');
 const Equipo = require('./Equipo');
 const Jugador = require('./Jugador');
 const Partido = require('./Partido');
+const Participacion = require('./Participacion');
+const Plantel = require('./Plantel');
 
-// --- Relaciones ---
+// ---------------------------------------------------------------------------
+// Relaciones
+// ---------------------------------------------------------------------------
 
-// Liga 1:N Equipo (ON DELETE RESTRICT)
-Liga.hasMany(Equipo, { foreignKey: 'idLiga', onDelete: 'RESTRICT' });
-Equipo.belongsTo(Liga, { foreignKey: 'idLiga' });
+// Liga 1:N Participacion (ON DELETE CASCADE — borrar liga borra sus stats)
+Liga.hasMany(Participacion, { foreignKey: 'idLiga', onDelete: 'CASCADE' });
+Participacion.belongsTo(Liga, { foreignKey: 'idLiga' });
 
-// Equipo 1:N Jugador (ON DELETE SET NULL)
-Equipo.hasMany(Jugador, { foreignKey: 'idEquipo', onDelete: 'SET NULL' });
-Jugador.belongsTo(Equipo, { foreignKey: 'idEquipo' });
+// Equipo 1:N Participacion (ON DELETE RESTRICT — no se puede borrar un equipo inscripto)
+Equipo.hasMany(Participacion, { foreignKey: 'idEquipo', onDelete: 'RESTRICT' });
+Participacion.belongsTo(Equipo, { foreignKey: 'idEquipo' });
 
-// Equipo 1:N Partido como Local
+// Liga 1:N Plantel (ON DELETE CASCADE — borrar liga borra sus planteles)
+Liga.hasMany(Plantel, { foreignKey: 'idLiga', onDelete: 'CASCADE' });
+Plantel.belongsTo(Liga, { foreignKey: 'idLiga' });
+
+// Equipo 1:N Plantel (ON DELETE RESTRICT — no borrar equipo con jugadores en plantel)
+Equipo.hasMany(Plantel, { foreignKey: 'idEquipo', onDelete: 'RESTRICT' });
+Plantel.belongsTo(Equipo, { foreignKey: 'idEquipo' });
+
+// Jugador 1:N Plantel (ON DELETE RESTRICT — no borrar jugador inscripto en liga)
+Jugador.hasMany(Plantel, { foreignKey: 'idJugador', onDelete: 'RESTRICT' });
+Plantel.belongsTo(Jugador, { foreignKey: 'idJugador' });
+
+// Liga 1:N Partido (ON DELETE RESTRICT — no se puede borrar una liga con partidos)
+Liga.hasMany(Partido, { foreignKey: 'idLiga', onDelete: 'RESTRICT' });
+Partido.belongsTo(Liga, { foreignKey: 'idLiga' });
+
+// Equipo 1:N Partido como Local (ON DELETE RESTRICT)
 Equipo.hasMany(Partido, { foreignKey: 'idLocal', as: 'partidosLocal', onDelete: 'RESTRICT' });
 Partido.belongsTo(Equipo, { foreignKey: 'idLocal', as: 'equipoLocal' });
 
-// Equipo 1:N Partido como Visitante
+// Equipo 1:N Partido como Visitante (ON DELETE RESTRICT)
 Equipo.hasMany(Partido, { foreignKey: 'idVisitante', as: 'partidosVisitante', onDelete: 'RESTRICT' });
 Partido.belongsTo(Equipo, { foreignKey: 'idVisitante', as: 'equipoVisitante' });
 
@@ -28,4 +48,6 @@ module.exports = {
   Equipo,
   Jugador,
   Partido,
+  Participacion,
+  Plantel,
 };

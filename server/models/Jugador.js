@@ -19,13 +19,13 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.STRING,
     allowNull: false,
   },
-  idEquipo: {
+  torneosJugados: {
     type: DataTypes.INTEGER,
-    allowNull: true,
-    references: {
-      model: 'equipos',
-      key: 'idEquipo',
-    },
+    defaultValue: 0,
+  },
+  torneosGanados: {
+    type: DataTypes.INTEGER,
+    defaultValue: 0,
   },
 }, {
   tableName: 'jugadores',

@@ -1,5 +1,7 @@
 const { z } = require('zod');
-const { Liga } = require('../models');
+const { Op } = require('sequelize');
+const sequelize = require('../config/database');
+const { Liga, Participacion, Plantel, Equipo, Jugador, Partido } = require('../models');
 
 const ligaCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
@@ -8,6 +10,12 @@ const ligaCreateSchema = z.object({
 }).strict();
 
 const ligaUpdateSchema = z.object({
+  nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
+  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100).optional(),
+  descripcion: z.string().max(1000).nullable().optional(),
+}).strict();
+
+const clonarSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
   temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100),
   descripcion: z.string().max(1000).nullable().optional(),
@@ -19,6 +27,26 @@ const getAll = async (req, res) => {
     res.json(ligas);
   } catch (error) {
     console.error('Error al obtener ligas:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+// GET /ligas/activa — devuelve la liga activa con más equipos inscriptos.
+// Evita que el cliente haga fan-out de N requests para descubrirla.
+const getActiva = async (req, res) => {
+  try {
+    const ligas = await Liga.findAll({
+      where: { estado: 'activa' },
+      include: [{ model: Participacion, attributes: ['idEquipo'] }],
+    });
+    if (ligas.length === 0) {
+      return res.status(404).json({ error: 'No hay ligas activas' });
+    }
+    ligas.sort((a, b) => (b.Participacions?.length || 0) - (a.Participacions?.length || 0));
+    const { Participacions, ...liga } = ligas[0].toJSON();
+    res.json(liga);
+  } catch (error) {
+    console.error('Error al obtener liga activa:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
   }
 };
@@ -36,10 +64,30 @@ const getById = async (req, res) => {
   }
 };
 
+const create = async (req, res) => {
+  const validation = ligaCreateSchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  try {
+    // estado siempre comienza como 'activa'; no se expone al admin en el body
+    const liga = await Liga.create({ ...validation.data, estado: 'activa' });
+    res.status(201).json(liga);
+  } catch (error) {
+    console.error('Error al crear liga:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
 const update = async (req, res) => {
   const validation = ligaUpdateSchema.safeParse(req.body);
   if (!validation.success) {
     return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  if (Object.keys(validation.data).length === 0) {
+    return res.status(400).json({ error: 'Debe proporcionar al menos un campo para actualizar' });
   }
 
   try {
@@ -55,21 +103,6 @@ const update = async (req, res) => {
   }
 };
 
-const create = async (req, res) => {
-  const validation = ligaCreateSchema.safeParse(req.body);
-  if (!validation.success) {
-    return res.status(400).json({ errors: validation.error.errors });
-  }
-
-  try {
-    const liga = await Liga.create(validation.data);
-    res.status(201).json(liga);
-  } catch (error) {
-    console.error('Error al crear liga:', error);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-};
-
 const destroy = async (req, res) => {
   try {
     const liga = await Liga.findByPk(req.params.id);
@@ -81,7 +114,7 @@ const destroy = async (req, res) => {
   } catch (error) {
     if (error.name === 'SequelizeForeignKeyConstraintError') {
       return res.status(409).json({
-        error: 'No se puede eliminar la liga: tiene equipos asociados. Eliminá los equipos primero.',
+        error: 'No se puede eliminar la liga: tiene partidos asociados. Eliminá los partidos primero.',
       });
     }
     console.error('Error al eliminar liga:', error);
@@ -89,4 +122,274 @@ const destroy = async (req, res) => {
   }
 };
 
-module.exports = { getAll, getById, create, update, destroy };
+// POST /ligas/:id/clonar
+// Crea una nueva liga copiando Participacion y Plantel de la liga origen con stats en 0.
+// Falla si algún equipo de la liga origen tiene partidos pendientes en OTRA liga activa.
+const clonar = async (req, res) => {
+  const validation = clonarSchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  const idOrigen = Number(req.params.id);
+  let t;
+
+  try {
+    // Quick fail antes de abrir la TX: si la liga no existe, evitamos el costo de la TX.
+    const ligaOrigen = await Liga.findByPk(idOrigen);
+    if (!ligaOrigen) {
+      return res.status(404).json({ error: 'Liga origen no encontrada' });
+    }
+
+    // TX abierta antes de las validaciones críticas: con MySQL REPEATABLE READ
+    // las lecturas dentro de la TX usan snapshot consistente, reduciendo la ventana
+    // entre validación y escritura.
+    t = await sequelize.transaction();
+
+    const participaciones = await Participacion.findAll({
+      where: { idLiga: idOrigen },
+      include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+      transaction: t,
+    });
+    if (participaciones.length === 0) {
+      await t.rollback();
+      t = null;
+      return res.status(409).json({ error: 'La liga origen no tiene equipos inscriptos para clonar' });
+    }
+
+    const idsEquipos = participaciones.map((p) => p.idEquipo);
+
+    // Verificar que ningún equipo tenga partidos pendientes en OTRA liga activa
+    const partidosPendientes = await Partido.findAll({
+      where: {
+        idLiga: { [Op.ne]: idOrigen },
+        puntosLocal: { [Op.is]: null },
+        [Op.or]: [
+          { idLocal: { [Op.in]: idsEquipos } },
+          { idVisitante: { [Op.in]: idsEquipos } },
+        ],
+      },
+      include: [
+        { model: Liga, attributes: ['idLiga', 'nombre', 'estado'], where: { estado: 'activa' } },
+        { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
+        { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
+      ],
+      transaction: t,
+    });
+
+    if (partidosPendientes.length > 0) {
+      const conflictos = partidosPendientes.map((p) => ({
+        idPartido: p.idPartido,
+        idLiga: p.idLiga,
+        ligaNombre: p.Liga?.nombre,
+        local: p.equipoLocal?.nombre,
+        visitante: p.equipoVisitante?.nombre,
+        fecha: p.fecha,
+      }));
+      await t.rollback();
+      t = null;
+      return res.status(409).json({
+        error: 'No se puede clonar: hay equipos con partidos pendientes en otras ligas activas',
+        conflictos,
+      });
+    }
+
+    const plantelOrigen = await Plantel.findAll({ where: { idLiga: idOrigen }, transaction: t });
+
+    const nuevaLiga = await Liga.create({ ...validation.data, estado: 'activa' }, { transaction: t });
+
+    if (participaciones.length > 0) {
+      await Participacion.bulkCreate(
+        participaciones.map((p) => ({ idLiga: nuevaLiga.idLiga, idEquipo: p.idEquipo })),
+        { transaction: t },
+      );
+    }
+
+    if (plantelOrigen.length > 0) {
+      await Plantel.bulkCreate(
+        plantelOrigen.map((p) => ({
+          idLiga: nuevaLiga.idLiga,
+          idJugador: p.idJugador,
+          idEquipo: p.idEquipo,
+        })),
+        { transaction: t },
+      );
+    }
+
+    await t.commit();
+    t = null;
+
+    const resultado = await Liga.findByPk(nuevaLiga.idLiga, {
+      include: [{
+        model: Participacion,
+        include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+      }],
+    });
+    res.status(201).json(resultado);
+  } catch (error) {
+    if (t) await t.rollback();
+    console.error('Error al clonar liga:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+// Determina el ganador de una liga según método olímpico.
+// Recibe array de Participacion (con .Equipo) y lista de Partido jugados de la liga.
+// Devuelve el idEquipo ganador.
+const determinarGanadorOlimpico = (participaciones, partidos) => {
+  const ordenar = (lista) => [...lista].sort((a, b) => {
+    if (b.puntosTotales !== a.puntosTotales) return b.puntosTotales - a.puntosTotales;
+    if (b.diferenciaPuntos !== a.diferenciaPuntos) return b.diferenciaPuntos - a.diferenciaPuntos;
+    if (b.puntosFavor !== a.puntosFavor) return b.puntosFavor - a.puntosFavor;
+    return 0;
+  });
+
+  const ordenadas = ordenar(participaciones);
+  const top = ordenadas[0];
+  const empatados = ordenadas.filter((p) =>
+    p.puntosTotales === top.puntosTotales &&
+    p.diferenciaPuntos === top.diferenciaPuntos &&
+    p.puntosFavor === top.puntosFavor,
+  );
+
+  if (empatados.length === 1) {
+    return top.idEquipo;
+  }
+
+  // Sub-tabla con partidos entre los empatados
+  const idsEmpatados = new Set(empatados.map((p) => p.idEquipo));
+  const subPartidos = partidos.filter((pa) =>
+    idsEmpatados.has(pa.idLocal) && idsEmpatados.has(pa.idVisitante),
+  );
+
+  const subStats = new Map();
+  empatados.forEach((p) => {
+    subStats.set(p.idEquipo, {
+      idEquipo: p.idEquipo,
+      Equipo: p.Equipo,
+      puntosTotales: 0,
+      puntosFavor: 0,
+      puntosEnContra: 0,
+      diferenciaPuntos: 0,
+    });
+  });
+
+  subPartidos.forEach((pa) => {
+    const local = subStats.get(pa.idLocal);
+    const visitante = subStats.get(pa.idVisitante);
+    local.puntosFavor += pa.puntosLocal;
+    local.puntosEnContra += pa.puntosVisitante;
+    visitante.puntosFavor += pa.puntosVisitante;
+    visitante.puntosEnContra += pa.puntosLocal;
+    if (pa.puntosLocal > pa.puntosVisitante) {
+      local.puntosTotales += 3;
+    } else if (pa.puntosLocal < pa.puntosVisitante) {
+      visitante.puntosTotales += 3;
+    } else {
+      local.puntosTotales += 1;
+      visitante.puntosTotales += 1;
+    }
+    local.diferenciaPuntos = local.puntosFavor - local.puntosEnContra;
+    visitante.diferenciaPuntos = visitante.puntosFavor - visitante.puntosEnContra;
+  });
+
+  const subOrdenadas = ordenar([...subStats.values()]);
+  const subTop = subOrdenadas[0];
+  const subEmpatados = subOrdenadas.filter((p) =>
+    p.puntosTotales === subTop.puntosTotales &&
+    p.diferenciaPuntos === subTop.diferenciaPuntos &&
+    p.puntosFavor === subTop.puntosFavor,
+  );
+
+  if (subEmpatados.length === 1) {
+    return subTop.idEquipo;
+  }
+
+  // Desempate final: orden alfabético por nombre (determinista)
+  subEmpatados.sort((a, b) => (a.Equipo?.nombre || '').localeCompare(b.Equipo?.nombre || ''));
+  return subEmpatados[0].idEquipo;
+};
+
+// POST /ligas/:id/finalizar
+// Cierra la liga: estado='finalizada', determina ganador olímpico,
+// incrementa torneosJugados (todo plantel) y torneosGanados (plantel del ganador).
+const finalizar = async (req, res) => {
+  const idLiga = Number(req.params.id);
+  let t;
+
+  try {
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) {
+      return res.status(404).json({ error: 'Liga no encontrada' });
+    }
+    if (liga.estado === 'finalizada') {
+      return res.status(409).json({ error: 'La liga ya está finalizada' });
+    }
+
+    const pendientes = await Partido.findAll({
+      where: { idLiga, puntosLocal: { [Op.is]: null } },
+      attributes: ['idPartido', 'fecha', 'idLocal', 'idVisitante'],
+    });
+    if (pendientes.length > 0) {
+      return res.status(409).json({
+        error: `No se puede finalizar: hay ${pendientes.length} partido(s) pendiente(s). Cargá los resultados primero.`,
+        pendientes,
+      });
+    }
+
+    const participaciones = await Participacion.findAll({
+      where: { idLiga },
+      include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+    });
+
+    if (participaciones.length === 0) {
+      return res.status(409).json({ error: 'La liga no tiene equipos inscriptos' });
+    }
+
+    const partidos = await Partido.findAll({
+      where: { idLiga, puntosLocal: { [Op.not]: null } },
+      attributes: ['idLocal', 'idVisitante', 'puntosLocal', 'puntosVisitante'],
+    });
+
+    const idGanador = determinarGanadorOlimpico(participaciones, partidos);
+
+    const plantel = await Plantel.findAll({ where: { idLiga } });
+
+    t = await sequelize.transaction();
+
+    await liga.update({ estado: 'finalizada' }, { transaction: t });
+
+    const idsTodos = plantel.map((p) => p.idJugador);
+    const idsGanadores = plantel.filter((p) => p.idEquipo === idGanador).map((p) => p.idJugador);
+
+    if (idsTodos.length > 0) {
+      await Jugador.increment(
+        { torneosJugados: 1 },
+        { where: { idJugador: { [Op.in]: idsTodos } }, transaction: t },
+      );
+    }
+    if (idsGanadores.length > 0) {
+      await Jugador.increment(
+        { torneosGanados: 1 },
+        { where: { idJugador: { [Op.in]: idsGanadores } }, transaction: t },
+      );
+    }
+
+    await t.commit();
+    t = null;
+
+    const ganador = participaciones.find((p) => p.idEquipo === idGanador);
+    res.json({
+      liga: await Liga.findByPk(idLiga),
+      ganador: ganador ? { idEquipo: ganador.idEquipo, nombre: ganador.Equipo?.nombre } : null,
+      jugadoresActualizados: idsTodos.length,
+      jugadoresGanadores: idsGanadores.length,
+    });
+  } catch (error) {
+    if (t) await t.rollback();
+    console.error('Error al finalizar liga:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar };

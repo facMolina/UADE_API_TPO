@@ -19,6 +19,11 @@ const Liga = sequelize.define('Liga', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  estado: {
+    type: DataTypes.ENUM('activa', 'finalizada'),
+    allowNull: false,
+    defaultValue: 'activa',
+  },
 }, {
   tableName: 'ligas',
   timestamps: true,

@@ -1,7 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Partido, Equipo } = require('../models');
+const { Partido, Equipo, Liga, Participacion } = require('../models');
 
 const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),
@@ -10,6 +10,7 @@ const partidoQuerySchema = z.object({
 }).strict();
 
 const partidoCreateSchema = z.object({
+  idLiga: z.number().int().positive({ message: 'idLiga debe ser un entero positivo' }),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }),
   hora: z.string().regex(/^\d{2}:\d{2}$/, { message: 'Formato de hora inválido (HH:MM)' }),
   lugar: z.string().min(1, { message: 'El lugar es requerido' }).max(255),
@@ -33,6 +34,7 @@ const resultadoSchema = z.object({
 const include = [
   { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
   { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
+  { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
 ];
 
 const getAll = async (req, res) => {
@@ -83,23 +85,33 @@ const create = async (req, res) => {
     return res.status(400).json({ errors: validation.error.errors });
   }
 
-  const { idLocal, idVisitante } = validation.data;
+  const { idLiga, idLocal, idVisitante } = validation.data;
 
   if (idLocal === idVisitante) {
     return res.status(400).json({ error: 'Un equipo no puede jugar contra sí mismo' });
   }
 
   try {
-    const [equipoLocal, equipoVisitante] = await Promise.all([
-      Equipo.findByPk(idLocal),
-      Equipo.findByPk(idVisitante),
+    // Validar que la liga existe y está activa
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) {
+      return res.status(400).json({ error: 'La liga especificada no existe' });
+    }
+    if (liga.estado !== 'activa') {
+      return res.status(400).json({ error: 'No se pueden crear partidos en una liga finalizada' });
+    }
+
+    // Validar que ambos equipos tienen Participacion en la liga
+    const [partLocal, partVisitante] = await Promise.all([
+      Participacion.findOne({ where: { idLiga, idEquipo: idLocal } }),
+      Participacion.findOne({ where: { idLiga, idEquipo: idVisitante } }),
     ]);
 
-    if (!equipoLocal) {
-      return res.status(400).json({ error: 'El equipo local especificado no existe' });
+    if (!partLocal) {
+      return res.status(400).json({ error: 'El equipo local no está inscripto en esta liga' });
     }
-    if (!equipoVisitante) {
-      return res.status(400).json({ error: 'El equipo visitante especificado no existe' });
+    if (!partVisitante) {
+      return res.status(400).json({ error: 'El equipo visitante no está inscripto en esta liga' });
     }
 
     const partido = await Partido.create(validation.data);
@@ -131,6 +143,15 @@ const update = async (req, res) => {
       return res.status(400).json({ error: 'No se puede modificar un partido con resultado cargado' });
     }
 
+    // Guard defensivo: en DBs migradas sin DROP+recreate, partidos viejos pueden
+    // tener idLiga = NULL. Sin este guard, los where { idLiga: partido.idLiga, ... }
+    // ejecutan idLiga IS NULL silenciosamente y devuelven el engañoso "no inscripto".
+    if (!partido.idLiga) {
+      return res.status(422).json({
+        error: 'Este partido no tiene liga asignada. Actualizalo directamente en la DB antes de continuar.',
+      });
+    }
+
     const { idLocal, idVisitante } = validation.data;
     const nuevoLocal = idLocal ?? partido.idLocal;
     const nuevoVisitante = idVisitante ?? partido.idVisitante;
@@ -140,15 +161,15 @@ const update = async (req, res) => {
     }
 
     if (idLocal) {
-      const equipoLocal = await Equipo.findByPk(idLocal);
-      if (!equipoLocal) {
-        return res.status(400).json({ error: 'El equipo local especificado no existe' });
+      const partLocal = await Participacion.findOne({ where: { idLiga: partido.idLiga, idEquipo: idLocal } });
+      if (!partLocal) {
+        return res.status(400).json({ error: 'El equipo local no está inscripto en esta liga' });
       }
     }
     if (idVisitante) {
-      const equipoVisitante = await Equipo.findByPk(idVisitante);
-      if (!equipoVisitante) {
-        return res.status(400).json({ error: 'El equipo visitante especificado no existe' });
+      const partVisitante = await Participacion.findOne({ where: { idLiga: partido.idLiga, idEquipo: idVisitante } });
+      if (!partVisitante) {
+        return res.status(400).json({ error: 'El equipo visitante no está inscripto en esta liga' });
       }
     }
 
@@ -199,13 +220,37 @@ const cargarResultado = async (req, res) => {
       return res.status(404).json({ error: 'Partido no encontrado' });
     }
 
-    const equipoLocal = await Equipo.findByPk(partido.idLocal, { transaction: t, lock: t.LOCK.UPDATE });
-    const equipoVisitante = await Equipo.findByPk(partido.idVisitante, { transaction: t, lock: t.LOCK.UPDATE });
+    // Guard defensivo: ver update() — partidos migrados sin DROP pueden tener idLiga NULL.
+    if (!partido.idLiga) {
+      await t.rollback();
+      t = null;
+      return res.status(422).json({
+        error: 'Este partido no tiene liga asignada. Actualizalo directamente en la DB antes de continuar.',
+      });
+    }
+
+    // Bloquear las filas de Participacion (stats por temporada)
+    const partLocal = await Participacion.findOne({
+      where: { idLiga: partido.idLiga, idEquipo: partido.idLocal },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+    const partVisitante = await Participacion.findOne({
+      where: { idLiga: partido.idLiga, idEquipo: partido.idVisitante },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!partLocal || !partVisitante) {
+      await t.rollback();
+      t = null;
+      return res.status(409).json({ error: 'Uno o ambos equipos no están inscriptos en la liga de este partido' });
+    }
 
     let deltaLocalPJ = 1, deltaVisitantePJ = 1;
 
     if (partido.puntosLocal !== null) {
-      // Revertir stats del resultado anterior
+      // Revertir stats del resultado anterior en Participacion
       deltaLocalPJ = 0;
       deltaVisitantePJ = 0;
       const oldLocalPG = partido.puntosLocal > partido.puntosVisitante ? 1 : 0;
@@ -215,29 +260,28 @@ const cargarResultado = async (req, res) => {
       const oldVisitantePE = oldLocalPE;
       const oldVisitantePP = partido.puntosVisitante < partido.puntosLocal ? 1 : 0;
 
-      await equipoLocal.update({
-        partidosGanados: equipoLocal.partidosGanados - oldLocalPG,
-        partidosEmpatados: equipoLocal.partidosEmpatados - oldLocalPE,
-        partidosPerdidos: equipoLocal.partidosPerdidos - oldLocalPP,
-        puntosFavor: equipoLocal.puntosFavor - partido.puntosLocal,
-        puntosEnContra: equipoLocal.puntosEnContra - partido.puntosVisitante,
-        puntosTotales: equipoLocal.puntosTotales - (oldLocalPG * 3 + oldLocalPE),
-        diferenciaPuntos: equipoLocal.diferenciaPuntos - (partido.puntosLocal - partido.puntosVisitante),
+      await partLocal.update({
+        partidosGanados: partLocal.partidosGanados - oldLocalPG,
+        partidosEmpatados: partLocal.partidosEmpatados - oldLocalPE,
+        partidosPerdidos: partLocal.partidosPerdidos - oldLocalPP,
+        puntosFavor: partLocal.puntosFavor - partido.puntosLocal,
+        puntosEnContra: partLocal.puntosEnContra - partido.puntosVisitante,
+        puntosTotales: partLocal.puntosTotales - (oldLocalPG * 3 + oldLocalPE),
+        diferenciaPuntos: partLocal.diferenciaPuntos - (partido.puntosLocal - partido.puntosVisitante),
       }, { transaction: t });
 
-      await equipoVisitante.update({
-        partidosGanados: equipoVisitante.partidosGanados - oldVisitantePG,
-        partidosEmpatados: equipoVisitante.partidosEmpatados - oldVisitantePE,
-        partidosPerdidos: equipoVisitante.partidosPerdidos - oldVisitantePP,
-        puntosFavor: equipoVisitante.puntosFavor - partido.puntosVisitante,
-        puntosEnContra: equipoVisitante.puntosEnContra - partido.puntosLocal,
-        puntosTotales: equipoVisitante.puntosTotales - (oldVisitantePG * 3 + oldVisitantePE),
-        diferenciaPuntos: equipoVisitante.diferenciaPuntos - (partido.puntosVisitante - partido.puntosLocal),
+      await partVisitante.update({
+        partidosGanados: partVisitante.partidosGanados - oldVisitantePG,
+        partidosEmpatados: partVisitante.partidosEmpatados - oldVisitantePE,
+        partidosPerdidos: partVisitante.partidosPerdidos - oldVisitantePP,
+        puntosFavor: partVisitante.puntosFavor - partido.puntosVisitante,
+        puntosEnContra: partVisitante.puntosEnContra - partido.puntosLocal,
+        puntosTotales: partVisitante.puntosTotales - (oldVisitantePG * 3 + oldVisitantePE),
+        diferenciaPuntos: partVisitante.diferenciaPuntos - (partido.puntosVisitante - partido.puntosLocal),
       }, { transaction: t });
 
-      // Recargar para tener valores actualizados
-      await equipoLocal.reload({ transaction: t });
-      await equipoVisitante.reload({ transaction: t });
+      await partLocal.reload({ transaction: t });
+      await partVisitante.reload({ transaction: t });
     }
 
     await partido.update({ puntosLocal, puntosVisitante }, { transaction: t });
@@ -253,26 +297,26 @@ const cargarResultado = async (req, res) => {
       localPE = 1; visitantePE = 1;
     }
 
-    await equipoLocal.update({
-      partidosGanados: equipoLocal.partidosGanados + localPG,
-      partidosEmpatados: equipoLocal.partidosEmpatados + localPE,
-      partidosPerdidos: equipoLocal.partidosPerdidos + localPP,
-      puntosFavor: equipoLocal.puntosFavor + puntosLocal,
-      puntosEnContra: equipoLocal.puntosEnContra + puntosVisitante,
-      partidosJugados: equipoLocal.partidosJugados + deltaLocalPJ,
-      puntosTotales: equipoLocal.puntosTotales + (localPG * 3 + localPE),
-      diferenciaPuntos: equipoLocal.diferenciaPuntos + (puntosLocal - puntosVisitante),
+    await partLocal.update({
+      partidosGanados: partLocal.partidosGanados + localPG,
+      partidosEmpatados: partLocal.partidosEmpatados + localPE,
+      partidosPerdidos: partLocal.partidosPerdidos + localPP,
+      puntosFavor: partLocal.puntosFavor + puntosLocal,
+      puntosEnContra: partLocal.puntosEnContra + puntosVisitante,
+      partidosJugados: partLocal.partidosJugados + deltaLocalPJ,
+      puntosTotales: partLocal.puntosTotales + (localPG * 3 + localPE),
+      diferenciaPuntos: partLocal.diferenciaPuntos + (puntosLocal - puntosVisitante),
     }, { transaction: t });
 
-    await equipoVisitante.update({
-      partidosGanados: equipoVisitante.partidosGanados + visitantePG,
-      partidosEmpatados: equipoVisitante.partidosEmpatados + visitantePE,
-      partidosPerdidos: equipoVisitante.partidosPerdidos + visitantePP,
-      puntosFavor: equipoVisitante.puntosFavor + puntosVisitante,
-      puntosEnContra: equipoVisitante.puntosEnContra + puntosLocal,
-      partidosJugados: equipoVisitante.partidosJugados + deltaVisitantePJ,
-      puntosTotales: equipoVisitante.puntosTotales + (visitantePG * 3 + visitantePE),
-      diferenciaPuntos: equipoVisitante.diferenciaPuntos + (puntosVisitante - puntosLocal),
+    await partVisitante.update({
+      partidosGanados: partVisitante.partidosGanados + visitantePG,
+      partidosEmpatados: partVisitante.partidosEmpatados + visitantePE,
+      partidosPerdidos: partVisitante.partidosPerdidos + visitantePP,
+      puntosFavor: partVisitante.puntosFavor + puntosVisitante,
+      puntosEnContra: partVisitante.puntosEnContra + puntosLocal,
+      partidosJugados: partVisitante.partidosJugados + deltaVisitantePJ,
+      puntosTotales: partVisitante.puntosTotales + (visitantePG * 3 + visitantePE),
+      diferenciaPuntos: partVisitante.diferenciaPuntos + (puntosVisitante - puntosLocal),
     }, { transaction: t });
 
     await t.commit();
@@ -280,15 +324,30 @@ const cargarResultado = async (req, res) => {
 
     const partidoFinal = await Partido.findByPk(partido.idPartido, {
       include: [
+        { model: Liga, attributes: ['idLiga', 'nombre', 'temporada'] },
         {
           model: Equipo,
           as: 'equipoLocal',
-          attributes: ['idEquipo', 'nombre', 'partidosGanados', 'partidosEmpatados', 'partidosPerdidos', 'puntosFavor', 'puntosEnContra', 'puntosTotales', 'partidosJugados', 'diferenciaPuntos'],
+          attributes: ['idEquipo', 'nombre'],
+          include: [{
+            model: Participacion,
+            where: { idLiga: partido.idLiga },
+            required: false,
+            attributes: ['partidosGanados', 'partidosEmpatados', 'partidosPerdidos',
+              'puntosFavor', 'puntosEnContra', 'puntosTotales', 'partidosJugados', 'diferenciaPuntos'],
+          }],
         },
         {
           model: Equipo,
           as: 'equipoVisitante',
-          attributes: ['idEquipo', 'nombre', 'partidosGanados', 'partidosEmpatados', 'partidosPerdidos', 'puntosFavor', 'puntosEnContra', 'puntosTotales', 'partidosJugados', 'diferenciaPuntos'],
+          attributes: ['idEquipo', 'nombre'],
+          include: [{
+            model: Participacion,
+            where: { idLiga: partido.idLiga },
+            required: false,
+            attributes: ['partidosGanados', 'partidosEmpatados', 'partidosPerdidos',
+              'puntosFavor', 'puntosEnContra', 'puntosTotales', 'partidosJugados', 'diferenciaPuntos'],
+          }],
         },
       ],
     });
