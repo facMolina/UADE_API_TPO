@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, ChevronDown, Search } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -15,6 +15,7 @@ import {
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
@@ -74,6 +75,11 @@ export function AdminLigaDetalle() {
   const [toRemove, setToRemove] = useState(null)
   const [removing, setRemoving] = useState(false)
 
+  // Combobox jugador
+  const [jugadorQuery, setJugadorQuery] = useState('')
+  const [jugadorOpen, setJugadorOpen] = useState(false)
+  const comboboxRef = useRef(null)
+
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
@@ -108,6 +114,25 @@ export function AdminLigaDetalle() {
     const enPlantel = new Set(plantel.map(p => p.idJugador))
     return jugadores.filter(j => !enPlantel.has(j.idJugador))
   }, [jugadores, plantel])
+
+  const jugadoresFiltrados = useMemo(() => {
+    const q = jugadorQuery.toLowerCase()
+    if (!q) return jugadoresDisponibles
+    return jugadoresDisponibles.filter(j =>
+      `${j.nombre} ${j.apellido}`.toLowerCase().includes(q)
+    )
+  }, [jugadoresDisponibles, jugadorQuery])
+
+  useEffect(() => {
+    if (!jugadorOpen) return
+    const handler = (e) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(e.target)) {
+        setJugadorOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [jugadorOpen])
 
   const plantelPorEquipo = useMemo(() => {
     const grupos = new Map()
@@ -160,6 +185,7 @@ export function AdminLigaDetalle() {
       setPlantel(prev => [...prev, nuevo])
       toast.success(`${nuevo.Jugador?.nombre} ${nuevo.Jugador?.apellido} agregado a ${nuevo.Equipo?.nombre}`)
       setPlantelJugador('')
+      setJugadorQuery('')
     } catch (err) {
       toast.error('No se pudo agregar al plantel', { description: err.message })
     } finally {
@@ -370,20 +396,51 @@ export function AdminLigaDetalle() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="flex-1 max-w-xs space-y-2">
+                  <div className="flex-1 max-w-xs space-y-2" ref={comboboxRef}>
                     <Label>Jugador</Label>
-                    <Select value={plantelJugador} onValueChange={setPlantelJugador} disabled={agregando || jugadoresDisponibles.length === 0}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder={jugadoresDisponibles.length === 0 ? 'No quedan jugadores libres' : 'Elegí un jugador'} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {jugadoresDisponibles.map(j => (
-                          <SelectItem key={j.idJugador} value={String(j.idJugador)}>
-                            {j.nombre} {j.apellido} · {j.categoria}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="relative">
+                      <div className="relative flex items-center">
+                        <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+                        <Input
+                          className="pl-9 pr-8"
+                          placeholder={jugadoresDisponibles.length === 0 ? 'No quedan jugadores libres' : 'Buscar jugador...'}
+                          disabled={agregando || jugadoresDisponibles.length === 0}
+                          value={jugadorOpen
+                            ? jugadorQuery
+                            : plantelJugador
+                              ? (() => { const j = jugadoresDisponibles.find(j => String(j.idJugador) === plantelJugador); return j ? `${j.nombre} ${j.apellido}` : '' })()
+                              : jugadorQuery
+                          }
+                          onFocus={() => { setJugadorOpen(true); setJugadorQuery('') }}
+                          onChange={e => { setJugadorQuery(e.target.value); setPlantelJugador('') }}
+                        />
+                        <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
+                      </div>
+                      {jugadorOpen && (
+                        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md overflow-y-auto max-h-56">
+                          {jugadoresFiltrados.length === 0 ? (
+                            <p className="px-3 py-2 text-sm text-muted-foreground">No se encontraron jugadores.</p>
+                          ) : (
+                            jugadoresFiltrados.map(j => (
+                              <button
+                                key={j.idJugador}
+                                type="button"
+                                className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                onMouseDown={e => {
+                                  e.preventDefault()
+                                  setPlantelJugador(String(j.idJugador))
+                                  setJugadorQuery('')
+                                  setJugadorOpen(false)
+                                }}
+                              >
+                                <span className="font-medium">{j.nombre} {j.apellido}</span>
+                                <span className="text-xs text-muted-foreground">{j.categoria}</span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <Button
                     onClick={handleAgregarJugador}
