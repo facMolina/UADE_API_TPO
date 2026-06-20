@@ -36,14 +36,15 @@ export function Home() {
       <HeroSection />
 
       {/* Próximos Partidos */}
-      <section className="max-w-[1280px] mx-auto px-8 py-16">
-        <div className="flex items-center justify-between mb-8">
+      <section className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h2 className="font-bold text-[#fafafa] text-2xl m-0">Próximos Partidos</h2>
             {loading && <p className="text-[#a1a1aa] text-sm mt-1 animate-pulse">Buscando encuentros...</p>}
           </div>
-          <Link to="/partidos" className="text-[#ffb599] text-sm hover:underline transition-colors">
-            Ver todos →
+          <Link to="/partidos" className="text-[#ffb599] text-sm font-medium hover:underline transition-colors flex items-center gap-1 group">
+            Ver todos 
+            <span className="transition-transform group-hover:translate-x-1">→</span>
           </Link>
         </div>
         

@@ -12,9 +12,14 @@ const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
   : ['http://localhost:5173', 'http://localhost:3000'];
 
+const isDev = process.env.NODE_ENV !== 'production';
+
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else if (isDev && /^http:\/\/localhost:\d+$/.test(origin)) {
+      // En desarrollo, Vite puede arrancar en cualquier puerto (5173, 5174, 5176...)
       callback(null, true);
     } else {
       callback(null, false);
