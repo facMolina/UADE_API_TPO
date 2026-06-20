@@ -3,11 +3,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Trophy, Users } from 'lucide-react'
 
+const ACCENT_TEXT = 'text-[#ffb599]'
+const ACCENT_BG = 'bg-[#ffb599]'
+const ACCENT_BORDER = 'hover:border-[#ffb599]/50'
+
 export function OnboardingCard() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] animate-in fade-in zoom-in duration-500">
       <div className="bg-primary/10 p-4 rounded-full mb-6">
-        <Trophy className="size-12 text-[#ffb599]" />
+        <Trophy className={`size-12 ${ACCENT_TEXT}`} />
       </div>
 
       <h2 className="text-4xl font-extrabold tracking-tight mb-4 text-center">¡Bienvenido a tu Dashboard!</h2>
@@ -17,10 +21,10 @@ export function OnboardingCard() {
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
-        <Card className="flex flex-col h-full hover:border-[#ffb599]/50 transition-colors">
+        <Card className={`flex flex-col h-full ${ACCENT_BORDER} transition-colors`}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Trophy className="size-5 text-[#ffb599]" />
+              <Trophy className={`size-5 ${ACCENT_TEXT}`} />
               Crea tu primera liga
             </CardTitle>
             <CardDescription>
@@ -28,7 +32,7 @@ export function OnboardingCard() {
             </CardDescription>
           </CardHeader>
           <CardContent className="mt-auto pt-4">
-            <Button asChild className="w-full bg-[#ffb599] text-black hover:bg-[#ffb599]/90 font-semibold">
+            <Button asChild className={`w-full ${ACCENT_BG} text-black hover:bg-[#ffb599]/90 font-semibold`}>
               <Link to="/admin/ligas">Crear liga</Link>
             </Button>
           </CardContent>

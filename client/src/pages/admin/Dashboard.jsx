@@ -27,7 +27,12 @@ export function AdminDashboard() {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    Promise.all([getEquipos(), getJugadores(), getPartidos(), getLigaActiva()])
+    Promise.all([
+      getEquipos().catch(() => []),
+      getJugadores().catch(() => []),
+      getPartidos().catch(() => []),
+      getLigaActiva().catch(() => null)
+    ])
       .then(async ([equipos, jugadores, partidos, ligaActiva]) => {
         const clasificacion = ligaActiva
           ? await getClasificacion(ligaActiva.idLiga).catch(() => null)
@@ -53,7 +58,7 @@ export function AdminDashboard() {
     return <ErrorMessage title="Error al cargar el dashboard" message={error} onRetry={load} />
   }
 
-  if (!loading && !error && data?.equipos === 0 && !data?.ligaActiva) {
+  if (!loading && data?.equipos === 0 && !data?.ligaActiva) {
     return <OnboardingCard />
   }
 
@@ -194,7 +199,7 @@ export function AdminDashboard() {
                       {formatFecha(p.fecha)} · {formatHora(p.hora)}
                     </span>
                     <Badge variant="outline" className="text-[10px] max-w-[45%]">
-                      <span className="truncate">{p.Liga?.nombre}</span>
+                      <span className="truncate">{p.Liga?.nombre ?? 'Sin liga'}</span>
                     </Badge>
                   </div>
                   <p className="flex items-center gap-1.5 text-sm font-medium min-w-0">
