@@ -19,9 +19,9 @@ const getAll = async (req, res) => {
 
     const where = {};
     if (categoria) {
-      const categoriasPermitidas = ['Mayores', 'U19', 'U17'];
+      const categoriasPermitidas = ['Mayores', 'U19', 'U17', 'Juvenil'];
       if (!categoriasPermitidas.includes(categoria)) {
-        return res.status(400).json({ error: 'Categoria no valida. Valores permitidos: Mayores, U19, U17' });
+        return res.status(400).json({ error: 'Categoria no valida. Valores permitidos: Mayores, U19, U17, Juvenil' });
       }
       where.categoria = categoria;
     }
@@ -43,7 +43,11 @@ const getAll = async (req, res) => {
       model: Equipo,
       attributes: ['idEquipo', 'nombre'],
     };
-    if (equipo) equipoInclude.where = { idEquipo: parseInt(equipo, 10) };
+    if (equipo) {
+      const equipoId = parseInt(equipo, 10);
+      if (isNaN(equipoId)) return res.status(400).json({ error: 'equipo debe ser un entero positivo' });
+      equipoInclude.where = { idEquipo: equipoId };
+    }
 
     plantelInclude.include = [ligaInclude, equipoInclude];
 

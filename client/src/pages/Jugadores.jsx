@@ -97,6 +97,7 @@ export function Jugadores() {
               <option value="Mayores">Mayores</option>
               <option value="U19">U19</option>
               <option value="U17">U17</option>
+              <option value="Juvenil">Juvenil</option>
             </select>
           </div>
           <div className="flex-1">
