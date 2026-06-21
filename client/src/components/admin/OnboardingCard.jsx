@@ -3,9 +3,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Trophy, Users } from 'lucide-react'
 
-const ACCENT_TEXT = 'text-[#ffb599]'
-const ACCENT_BG = 'bg-[#ffb599]'
-const ACCENT_BORDER = 'hover:border-[#ffb599]/50'
+const ACCENT_TEXT = 'text-orange-400'
+const ACCENT_BG = 'bg-orange-400'
+const ACCENT_BORDER = 'hover:border-orange-400/50'
 
 export function OnboardingCard() {
   return (
@@ -32,7 +32,7 @@ export function OnboardingCard() {
             </CardDescription>
           </CardHeader>
           <CardContent className="mt-auto pt-4">
-            <Button asChild className={`w-full ${ACCENT_BG} text-black hover:bg-[#ffb599]/90 font-semibold`}>
+            <Button asChild className={`w-full ${ACCENT_BG} text-black hover:bg-orange-400/90 font-semibold`}>
               <Link to="/admin/ligas">Crear liga</Link>
             </Button>
           </CardContent>

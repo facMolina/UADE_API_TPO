@@ -58,7 +58,7 @@ export function AdminDashboard() {
     return <ErrorMessage title="Error al cargar el dashboard" message={error} onRetry={load} />
   }
 
-  if (!loading && data?.equipos === 0 && !data?.ligaActiva) {
+  if (data?.equipos === 0 && data?.jugadores === 0 && !data?.ligaActiva) {
     return <OnboardingCard />
   }
 
@@ -80,7 +80,7 @@ export function AdminDashboard() {
               <CardDescription className="uppercase text-xs font-semibold tracking-wider">{label}</CardDescription>
               <CardTitle className="text-3xl font-bold tabular-nums">
                 {loading ? <Skeleton className="h-9 w-12" /> : (
-                  <span className={accent ? 'text-[#ffb599]' : ''}>{data[key]}</span>
+                  <span className={accent ? 'text-orange-400' : ''}>{data[key]}</span>
                 )}
               </CardTitle>
               <CardAction>
@@ -96,7 +96,7 @@ export function AdminDashboard() {
         <Card className="xl:col-span-3">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Trophy className="size-4 text-[#ffb599]" />
+              <Trophy className="size-4 text-orange-400" />
               Clasificación
             </CardTitle>
             <CardDescription>
@@ -153,7 +153,7 @@ export function AdminDashboard() {
                       <TableCell className="text-center text-muted-foreground">{team.PJ}</TableCell>
                       <TableCell className="text-center text-emerald-400">{team.PG}</TableCell>
                       <TableCell className="text-center text-red-400">{team.PP}</TableCell>
-                      <TableCell className="text-center font-bold text-[#ffb599]">{team.puntosTotales}</TableCell>
+                      <TableCell className="text-center font-bold text-orange-400">{team.puntosTotales}</TableCell>
                     </TableRow>
                   ))
                 )}
@@ -166,7 +166,7 @@ export function AdminDashboard() {
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CalendarClock className="size-4 text-[#ffb599]" />
+              <CalendarClock className="size-4 text-orange-400" />
               Próximos partidos
             </CardTitle>
             <CardDescription>Pendientes de jugarse</CardDescription>
@@ -195,7 +195,7 @@ export function AdminDashboard() {
               data.proximos.map(p => (
                 <div key={p.idPartido} className="rounded-lg border p-3 min-w-0">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-xs font-medium text-[#ffb599] whitespace-nowrap">
+                    <span className="text-xs font-medium text-orange-400 whitespace-nowrap">
                       {formatFecha(p.fecha)} · {formatHora(p.hora)}
                     </span>
                     <Badge variant="outline" className="text-[10px] max-w-[45%]">
