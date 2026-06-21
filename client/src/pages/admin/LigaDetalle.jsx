@@ -556,6 +556,28 @@ export function AdminLigaDetalle() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Confirmación generar fixture */}
+      <AlertDialog open={confirmGenerarFixture} onOpenChange={setConfirmGenerarFixture}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Generar fixture para la liga?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se generarán todos los partidos de la fase regular. Si ya había partidos programados y sin jugar, se sobrescribirán.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={generandoFixture}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleGenerarFixture() }}
+              disabled={generandoFixture}
+            >
+              {generandoFixture && <Loader2 className='animate-spin mr-2 size-4' />}
+              Generar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

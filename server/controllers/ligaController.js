@@ -456,7 +456,7 @@ const generarFixture = async (req, res) => {
             idLiga,
             idLocal: local,
             idVisitante: visitante,
-            fecha: formatDate(fechaDate),
+            fecha: fechaDate.toISOString().slice(0, 10),
             hora: '00:00:00',
             lugar: 'A definir',
           });
