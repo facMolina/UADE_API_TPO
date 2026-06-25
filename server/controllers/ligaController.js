@@ -393,29 +393,55 @@ const finalizar = async (req, res) => {
 };
 
 
+const generarFixtureSchema = z.object({
+  fechaInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'fechaInicio debe ser YYYY-MM-DD' }).optional(),
+  horaDefault: z.string().regex(/^\d{2}:\d{2}$/, { message: 'horaDefault debe ser HH:MM' }).optional(),
+  lugarDefault: z.string().min(1).max(255).optional(),
+  diasEntreFechas: z.number().int().min(1).max(365).optional(),
+}).strict();
+
 // POST /ligas/:id/fixture
 // Genera el fixture de todos contra todos. Si ya hay partidos para la liga, los elimina y recrea.
+// Acepta body opcional con defaults para fecha de inicio, hora, lugar y días entre fechas.
 const generarFixture = async (req, res) => {
+  const validation = generarFixtureSchema.safeParse(req.body || {});
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+  const {
+    fechaInicio,
+    horaDefault = '00:00',
+    lugarDefault = 'A definir',
+    diasEntreFechas = 7,
+  } = validation.data;
+
   const idLiga = Number(req.params.id);
   let t;
 
   try {
-    const liga = await Liga.findByPk(idLiga);
+    t = await sequelize.transaction();
+
+    // Lookup Liga dentro de la TX: con MySQL REPEATABLE READ el snapshot evita
+    // race condition entre el check de estado y las escrituras posteriores.
+    const liga = await Liga.findByPk(idLiga, { transaction: t });
     if (!liga) {
+      await t.rollback();
+      t = null;
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
 
     if (liga.estado === 'finalizada') {
+      await t.rollback();
+      t = null;
       return res.status(409).json({ error: 'No se puede generar fixture de una liga finalizada' });
     }
 
-    t = await sequelize.transaction();
-
     const participaciones = await Participacion.findAll({ where: { idLiga }, transaction: t });
-    const equipos = participaciones.map((p) => p.idEquipo);
+    const equiposParticipantes = participaciones.map((p) => p.idEquipo);
 
-    if (equipos.length < 2) {
+    if (equiposParticipantes.length < 2) {
       await t.rollback();
+      t = null;
       return res.status(400).json({ error: 'Se necesitan al menos 2 equipos para generar un fixture' });
     }
 
@@ -426,29 +452,33 @@ const generarFixture = async (req, res) => {
 
     if (partidosJugados > 0) {
       await t.rollback();
+      t = null;
       return res.status(409).json({ error: 'No se puede regenerar el fixture porque ya existen partidos con resultados.' });
     }
 
     // Limpiar partidos existentes para la liga
     await Partido.destroy({ where: { idLiga }, transaction: t });
 
-    // Algoritmo Round-Robin
-    let equiposIds = [...equipos];
-    // Si impar, añadir un dummy
-    if (equiposIds.length % 2 !== 0) {
-      equiposIds.push(null);
+    // Algoritmo Round-Robin (Berger / Polygon). Si la cantidad de equipos es impar,
+    // se añade un dummy (null) que produce un bye en cada ronda; el equipo en posición
+    // 0 se mantiene fijo y los demás rotan, distribuyendo los byes equitativamente.
+    const rondaEquipos = [...equiposParticipantes];
+    if (rondaEquipos.length % 2 !== 0) {
+      rondaEquipos.push(null);
     }
 
-    const totalFechas = equiposIds.length - 1;
-    const mitad = equiposIds.length / 2;
+    const totalFechas = rondaEquipos.length - 1;
+    const mitad = rondaEquipos.length / 2;
     const nuevosPartidos = [];
 
-    let fechaDate = new Date();
+    const fechaDate = fechaInicio ? new Date(fechaInicio + 'T00:00:00') : new Date();
+    // hora viene como 'HH:MM'; el modelo Partido espera 'HH:MM:SS'
+    const horaConSegundos = horaDefault.length === 5 ? `${horaDefault}:00` : horaDefault;
 
     for (let i = 0; i < totalFechas; i++) {
       for (let j = 0; j < mitad; j++) {
-        const local = equiposIds[j];
-        const visitante = equiposIds[equiposIds.length - 1 - j];
+        const local = rondaEquipos[j];
+        const visitante = rondaEquipos[rondaEquipos.length - 1 - j];
 
         // Si ninguno es el dummy (libre)
         if (local !== null && visitante !== null) {
@@ -457,17 +487,17 @@ const generarFixture = async (req, res) => {
             idLocal: local,
             idVisitante: visitante,
             fecha: fechaDate.toISOString().slice(0, 10),
-            hora: '00:00:00',
-            lugar: 'A definir',
+            hora: horaConSegundos,
+            lugar: lugarDefault,
           });
         }
       }
 
       // Rotar equipos (mantener índice 0 fijo)
-      equiposIds.splice(1, 0, equiposIds.pop());
+      rondaEquipos.splice(1, 0, rondaEquipos.pop());
 
-      // Incrementar fecha por defecto en 7 días
-      fechaDate.setDate(fechaDate.getDate() + 7);
+      // Incrementar fecha por defecto
+      fechaDate.setDate(fechaDate.getDate() + diasEntreFechas);
     }
 
     await Partido.bulkCreate(nuevosPartidos, { transaction: t });

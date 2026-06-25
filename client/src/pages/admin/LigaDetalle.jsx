@@ -91,7 +91,11 @@ export function AdminLigaDetalle() {
     setGenerandoFixture(true)
     try {
       const res = await generarFixture(idLiga)
-      toast.success(res.message || 'Fixture generado correctamente.')
+      toast.success(res.message || 'Fixture generado correctamente.', {
+        description: res.partidosGenerados ? `Se crearon ${res.partidosGenerados} partidos.` : undefined,
+      })
+      // Refrescar la vista: los partidos nuevos aparecen sin tener que recargar la página
+      load()
     } catch (err) {
       toast.error(err.message || 'Error al generar fixture.')
     } finally {
