@@ -78,7 +78,9 @@ export function AdminLigaDetalle() {
   // Combobox jugador
   const [jugadorQuery, setJugadorQuery] = useState('')
   const [jugadorOpen, setJugadorOpen] = useState(false)
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
   const comboboxRef = useRef(null)
+  const listboxId = 'plantel-jugador-listbox'
 
   const load = useCallback(() => {
     setLoading(true)
@@ -118,10 +120,16 @@ export function AdminLigaDetalle() {
   const jugadoresFiltrados = useMemo(() => {
     const q = jugadorQuery.toLowerCase()
     if (!q) return jugadoresDisponibles
+    // Busca por nombre, apellido y categoría (todos los campos visibles en cada item)
     return jugadoresDisponibles.filter(j =>
-      `${j.nombre} ${j.apellido}`.toLowerCase().includes(q)
+      `${j.nombre} ${j.apellido} ${j.categoria}`.toLowerCase().includes(q)
     )
   }, [jugadoresDisponibles, jugadorQuery])
+
+  // Resetea el item resaltado cada vez que cambia el filtro o se abre la lista
+  useEffect(() => {
+    setHighlightedIndex(0)
+  }, [jugadorQuery, jugadorOpen])
 
   useEffect(() => {
     if (!jugadorOpen) return
@@ -133,6 +141,47 @@ export function AdminLigaDetalle() {
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [jugadorOpen])
+
+  const selectJugador = (j) => {
+    setPlantelJugador(String(j.idJugador))
+    setJugadorQuery('')
+    setJugadorOpen(false)
+  }
+
+  const handleComboboxKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (!jugadorOpen) {
+        setJugadorOpen(true)
+        return
+      }
+      setHighlightedIndex(prev => Math.min(prev + 1, jugadoresFiltrados.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setHighlightedIndex(prev => Math.max(prev - 1, 0))
+    } else if (e.key === 'Enter') {
+      if (jugadorOpen && jugadoresFiltrados[highlightedIndex]) {
+        e.preventDefault()
+        selectJugador(jugadoresFiltrados[highlightedIndex])
+      }
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (jugadorOpen) {
+        // Escape cierra siempre. Tab cierra y permite que el navegador siga al
+        // próximo elemento focusable (no llamamos preventDefault para Tab).
+        setJugadorOpen(false)
+        if (e.key === 'Escape') e.preventDefault()
+      }
+    }
+  }
+
+  // Texto a mostrar en el input: el query mientras está abierto, o el nombre del
+  // jugador seleccionado cuando está cerrado. Extraído del JSX para legibilidad.
+  const jugadorSeleccionado = plantelJugador
+    ? jugadoresDisponibles.find(j => String(j.idJugador) === plantelJugador)
+    : null
+  const inputDisplayValue = jugadorOpen
+    ? jugadorQuery
+    : (jugadorSeleccionado ? `${jugadorSeleccionado.nombre} ${jugadorSeleccionado.apellido}` : jugadorQuery)
 
   const plantelPorEquipo = useMemo(() => {
     const grupos = new Map()
@@ -397,48 +446,63 @@ export function AdminLigaDetalle() {
                     </Select>
                   </div>
                   <div className="flex-1 max-w-xs space-y-2" ref={comboboxRef}>
-                    <Label>Jugador</Label>
+                    <Label htmlFor="plantel-jugador-input">Jugador</Label>
                     <div className="relative">
                       <div className="relative flex items-center">
                         <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
                         <Input
+                          id="plantel-jugador-input"
                           className="pl-9 pr-8"
                           placeholder={jugadoresDisponibles.length === 0 ? 'No quedan jugadores libres' : 'Buscar jugador...'}
                           disabled={agregando || jugadoresDisponibles.length === 0}
-                          value={jugadorOpen
-                            ? jugadorQuery
-                            : plantelJugador
-                              ? (() => { const j = jugadoresDisponibles.find(j => String(j.idJugador) === plantelJugador); return j ? `${j.nombre} ${j.apellido}` : '' })()
-                              : jugadorQuery
-                          }
+                          value={inputDisplayValue}
                           onFocus={() => { setJugadorOpen(true); setJugadorQuery('') }}
                           onChange={e => { setJugadorQuery(e.target.value); setPlantelJugador('') }}
+                          onKeyDown={handleComboboxKeyDown}
+                          role="combobox"
+                          aria-expanded={jugadorOpen}
+                          aria-controls={listboxId}
+                          aria-autocomplete="list"
+                          aria-activedescendant={
+                            jugadorOpen && jugadoresFiltrados[highlightedIndex]
+                              ? `${listboxId}-option-${jugadoresFiltrados[highlightedIndex].idJugador}`
+                              : undefined
+                          }
                         />
                         <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
                       </div>
                       {jugadorOpen && (
-                        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md overflow-y-auto max-h-56">
+                        <ul
+                          id={listboxId}
+                          role="listbox"
+                          aria-label="Jugadores disponibles"
+                          className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md overflow-y-auto max-h-56 list-none p-0 m-0"
+                        >
                           {jugadoresFiltrados.length === 0 ? (
-                            <p className="px-3 py-2 text-sm text-muted-foreground">No se encontraron jugadores.</p>
+                            <li className="px-3 py-2 text-sm text-muted-foreground">No se encontraron jugadores.</li>
                           ) : (
-                            jugadoresFiltrados.map(j => (
-                              <button
-                                key={j.idJugador}
-                                type="button"
-                                className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                                onMouseDown={e => {
-                                  e.preventDefault()
-                                  setPlantelJugador(String(j.idJugador))
-                                  setJugadorQuery('')
-                                  setJugadorOpen(false)
-                                }}
-                              >
-                                <span className="font-medium">{j.nombre} {j.apellido}</span>
-                                <span className="text-xs text-muted-foreground">{j.categoria}</span>
-                              </button>
-                            ))
+                            jugadoresFiltrados.map((j, index) => {
+                              const isHighlighted = index === highlightedIndex
+                              return (
+                                <li
+                                  key={j.idJugador}
+                                  id={`${listboxId}-option-${j.idJugador}`}
+                                  role="option"
+                                  aria-selected={isHighlighted}
+                                  className={`flex flex-col items-start gap-0.5 px-3 py-2 text-left text-sm cursor-pointer ${isHighlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-accent hover:text-accent-foreground'}`}
+                                  onMouseEnter={() => setHighlightedIndex(index)}
+                                  onMouseDown={e => {
+                                    e.preventDefault()
+                                    selectJugador(j)
+                                  }}
+                                >
+                                  <span className="font-medium">{j.nombre} {j.apellido}</span>
+                                  <span className="text-xs text-muted-foreground">{j.categoria}</span>
+                                </li>
+                              )
+                            })
                           )}
-                        </div>
+                        </ul>
                       )}
                     </div>
                   </div>
