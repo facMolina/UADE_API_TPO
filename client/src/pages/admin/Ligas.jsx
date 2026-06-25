@@ -237,9 +237,8 @@ export function AdminLigas() {
                     <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                     <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-52" /></TableCell>
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
-                    </TableRow>
-                  )
-                })
+                  </TableRow>
+                ))
               ) : ligas.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="p-0">
@@ -264,9 +263,11 @@ export function AdminLigas() {
                   return (
                     <TableRow
                       key={liga.idLiga}
-                      className="cursor-pointer"
-                      onClick={() => navigate(urlLiga)}
+                      role="button"
                       tabIndex={0}
+                      aria-label={`Ver detalle de ${liga.nombre}`}
+                      className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb599] focus-visible:ring-inset"
+                      onClick={() => navigate(urlLiga)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault()
@@ -285,7 +286,7 @@ export function AdminLigas() {
                         {liga.descripcion || '—'}
                       </TableCell>
                       <TableCell className="text-right" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                      <DropdownMenu>
+                        <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${liga.nombre}`}>
                             <MoreHorizontal />
