@@ -18,9 +18,13 @@ function TeamBadge({ id, initials, name, accent = false, score = null }) {
     </>
   )
 
-  if (id) {
+  if (id != null) {
     return (
-      <Link to={"/equipos/" + id} className="flex flex-col gap-2 items-center w-24 cursor-pointer hover:opacity-80 transition-opacity">
+      <Link
+        to={"/equipos/" + id}
+        aria-label={"Ver detalle de " + name}
+        className="flex flex-col gap-2 items-center w-24 hover:opacity-80 transition-opacity"
+      >
         {innerContent}
       </Link>
     )
