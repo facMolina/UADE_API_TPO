@@ -199,7 +199,7 @@ export function AdminDashboard() {
                       {formatFecha(p.fecha)} · {formatHora(p.hora)}
                     </span>
                     <Badge variant="outline" className="text-[10px] max-w-[45%]">
-                      <span className="truncate">{p.Liga?.nombre ?? 'Sin liga'}</span>
+                      <span className="truncate">{p.Liga?.nombre}</span>
                     </Badge>
                   </div>
                   <p className="flex items-center gap-1.5 text-sm font-medium min-w-0">
