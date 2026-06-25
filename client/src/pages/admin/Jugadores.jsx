@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { User, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, Trophy } from 'lucide-react'
+import { User, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, Trophy, X } from 'lucide-react'
 import { getJugadores, createJugador, updateJugador, deleteJugador } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -52,6 +52,7 @@ export function AdminJugadores() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const searchInputRef = useRef(null)
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -159,6 +160,7 @@ export function AdminJugadores() {
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
+          ref={searchInputRef}
           placeholder="Buscar por nombre o categoría..."
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -209,7 +211,12 @@ export function AdminJugadores() {
                       </EmptyHeader>
                       <EmptyContent>
                         {search ? (
-                          <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => { setSearch(''); searchInputRef.current?.focus() }}
+                          >
+                            <X />
                             Limpiar búsqueda
                           </Button>
                         ) : (
