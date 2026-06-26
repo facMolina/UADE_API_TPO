@@ -1,7 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Partido, Equipo, Liga, Participacion } = require('../models');
+const { Partido, Equipo, Liga, Participacion, Estadio } = require('../models');
 
 const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),
@@ -13,7 +13,7 @@ const partidoCreateSchema = z.object({
   idLiga: z.number().int().positive({ message: 'idLiga debe ser un entero positivo' }),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }),
   hora: z.string().regex(/^\d{2}:\d{2}$/, { message: 'Formato de hora inválido (HH:MM)' }),
-  lugar: z.string().min(1, { message: 'El lugar es requerido' }).max(255),
+  idEstadio: z.number().int().positive({ message: 'idEstadio debe ser un entero positivo' }),
   idLocal: z.number().int().positive({ message: 'idLocal debe ser un entero positivo' }),
   idVisitante: z.number().int().positive({ message: 'idVisitante debe ser un entero positivo' }),
 }).strict();
@@ -21,7 +21,7 @@ const partidoCreateSchema = z.object({
 const partidoUpdateSchema = z.object({
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }).optional(),
   hora: z.string().regex(/^\d{2}:\d{2}$/, { message: 'Formato de hora inválido (HH:MM)' }).optional(),
-  lugar: z.string().min(1, { message: 'El lugar es requerido' }).max(255).optional(),
+  idEstadio: z.number().int().positive({ message: 'idEstadio debe ser un entero positivo' }).optional(),
   idLocal: z.number().int().positive({ message: 'idLocal debe ser un entero positivo' }).optional(),
   idVisitante: z.number().int().positive({ message: 'idVisitante debe ser un entero positivo' }).optional(),
 }).strict();
@@ -35,6 +35,7 @@ const include = [
   { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
   { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
   { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+  { model: Estadio, attributes: ['idEstadio', 'nombre', 'direccion'] },
 ];
 
 const getAll = async (req, res) => {
@@ -85,7 +86,7 @@ const create = async (req, res) => {
     return res.status(400).json({ errors: validation.error.errors });
   }
 
-  const { idLiga, idLocal, idVisitante } = validation.data;
+  const { idLiga, idEstadio, idLocal, idVisitante } = validation.data;
 
   if (idLocal === idVisitante) {
     return res.status(400).json({ error: 'Un equipo no puede jugar contra sí mismo' });
@@ -99,6 +100,11 @@ const create = async (req, res) => {
     }
     if (liga.estado !== 'activa') {
       return res.status(400).json({ error: 'No se pueden crear partidos en una liga finalizada' });
+    }
+
+    const estadio = await Estadio.findByPk(idEstadio);
+    if (!estadio) {
+      return res.status(400).json({ error: 'El estadio especificado no existe' });
     }
 
     // Validar que ambos equipos tienen Participacion en la liga
@@ -152,12 +158,19 @@ const update = async (req, res) => {
       });
     }
 
-    const { idLocal, idVisitante } = validation.data;
+    const { idLocal, idVisitante, idEstadio } = validation.data;
     const nuevoLocal = idLocal ?? partido.idLocal;
     const nuevoVisitante = idVisitante ?? partido.idVisitante;
 
     if (nuevoLocal === nuevoVisitante) {
       return res.status(400).json({ error: 'Un equipo no puede jugar contra sí mismo' });
+    }
+
+    if (idEstadio) {
+      const estadio = await Estadio.findByPk(idEstadio);
+      if (!estadio) {
+        return res.status(400).json({ error: 'El estadio especificado no existe' });
+      }
     }
 
     if (idLocal) {

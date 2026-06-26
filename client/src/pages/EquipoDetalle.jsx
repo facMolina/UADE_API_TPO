@@ -173,7 +173,7 @@ export function EquipoDetalle() {
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
                     visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    venue: match.lugar,
+                    venue: match.Estadio?.nombre,
                     homeScore: null,
                     awayScore: null,
                     isFinished: false
@@ -210,7 +210,7 @@ export function EquipoDetalle() {
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
                     visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    venue: match.lugar,
+                    venue: match.Estadio?.nombre,
                     homeScore: match.puntosLocal,
                     awayScore: match.puntosVisitante,
                     isFinished: true

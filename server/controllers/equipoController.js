@@ -1,6 +1,6 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
-const { Equipo, Partido, Participacion, Liga, Plantel } = require('../models');
+const { Equipo, Partido, Participacion, Liga, Plantel, Estadio } = require('../models');
 
 const equipoCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
@@ -33,12 +33,18 @@ const getById = async (req, res) => {
         {
           model: Partido,
           as: 'partidosLocal',
-          include: [{ model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] }],
+          include: [
+            { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
+            { model: Estadio, attributes: ['idEstadio', 'nombre', 'direccion'] },
+          ],
         },
         {
           model: Partido,
           as: 'partidosVisitante',
-          include: [{ model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] }],
+          include: [
+            { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
+            { model: Estadio, attributes: ['idEstadio', 'nombre', 'direccion'] },
+          ],
         },
       ],
     });

@@ -94,7 +94,7 @@ export function Partidos() {
               time: match.hora.substring(0, 5),
               localTeam: { initials: match.equipoLocal.nombre.substring(0, 2).toUpperCase(), name: match.equipoLocal.nombre },
               visitorTeam: { initials: match.equipoVisitante.nombre.substring(0, 2).toUpperCase(), name: match.equipoVisitante.nombre },
-              venue: match.lugar,
+              venue: match.Estadio?.nombre,
               homeScore: match.puntosLocal,
               awayScore: match.puntosVisitante,
               isFinished: match.puntosLocal !== null

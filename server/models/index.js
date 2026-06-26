@@ -45,6 +45,10 @@ Partido.belongsTo(Equipo, { foreignKey: 'idLocal', as: 'equipoLocal' });
 Equipo.hasMany(Partido, { foreignKey: 'idVisitante', as: 'partidosVisitante', onDelete: 'RESTRICT' });
 Partido.belongsTo(Equipo, { foreignKey: 'idVisitante', as: 'equipoVisitante' });
 
+// Estadio 1:N Partido (ON DELETE RESTRICT — no se puede borrar un estadio con partidos)
+Estadio.hasMany(Partido, { foreignKey: 'idEstadio', onDelete: 'RESTRICT' });
+Partido.belongsTo(Estadio, { foreignKey: 'idEstadio' });
+
 module.exports = {
   Liga,
   Usuario,
