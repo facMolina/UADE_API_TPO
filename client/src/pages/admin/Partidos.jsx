@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   CircleDot,
@@ -71,6 +71,19 @@ import {
 } from '@/components/ui/empty'
 
 const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', lugar: '' }
+
+// Classname de los <input> de edición inline. Se reusa en ambos puntajes (local
+// y visitante) para evitar duplicación de ~10 utility classes.
+const INLINE_INPUT_BASE = 'w-12 text-center tabular-nums font-bold text-sm bg-surface rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
+const INLINE_INPUT_VALID = INLINE_INPUT_BASE + ' border border-border focus:border-primary'
+const INLINE_INPUT_INVALID = INLINE_INPUT_BASE + ' border border-destructive focus:border-destructive focus:ring-destructive'
+
+// Valida un puntaje inline: vacío o fuera de [0, 999] devuelve false.
+const isValidInlinePts = (v) => {
+  if (v === '') return false
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 0 && n <= 999
+}
 
 export function AdminPartidos() {
   useDocumentTitle('Partidos | Admin')
@@ -266,14 +279,31 @@ export function AdminPartidos() {
   }
 
   const startInlineEdit = (partido) => {
+    // Si había una edición activa en otro partido con cambios sin guardar,
+    // avisamos para que el usuario sepa que pierde lo que estaba escribiendo.
+    if (editingId && editingId !== partido.idPartido) {
+      const current = partidos.find(p => p.idPartido === editingId)
+      const originalLocal = current?.puntosLocal !== null ? String(current.puntosLocal) : ''
+      const originalVisitante = current?.puntosVisitante !== null ? String(current.puntosVisitante) : ''
+      if (inlineVals.ptsLocal !== originalLocal || inlineVals.ptsVisitante !== originalVisitante) {
+        toast.warning('Cambios sin guardar descartados')
+      }
+    }
     setEditingId(partido.idPartido)
     setInlineVals({
       ptsLocal: partido.puntosLocal !== null ? String(partido.puntosLocal) : '',
       ptsVisitante: partido.puntosVisitante !== null ? String(partido.puntosVisitante) : '',
     })
-    // Focus the local input after render
-    setTimeout(() => localInputRef.current?.focus(), 0)
   }
+
+  // Foco al input local cuando se inicia o cambia la edición.
+  // useLayoutEffect garantiza que el ref ya esté apuntando al DOM montado,
+  // evita el setTimeout(0) hack que sí funciona pero es más oscuro.
+  useLayoutEffect(() => {
+    if (editingId != null) {
+      localInputRef.current?.focus()
+    }
+  }, [editingId])
 
   const cancelInlineEdit = () => {
     setEditingId(null)
@@ -456,8 +486,9 @@ export function AdminPartidos() {
                               onChange={e => setInlineVals(v => ({ ...v, ptsLocal: e.target.value }))}
                               onKeyDown={e => handleInlineKeyDown(e, partido, 'local')}
                               disabled={isSaving}
-                              className="w-12 text-center tabular-nums font-bold text-sm bg-surface border border-border rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              className={isValidInlinePts(inlineVals.ptsLocal) ? INLINE_INPUT_VALID : INLINE_INPUT_INVALID}
                               aria-label={`Puntos ${partido.equipoLocal?.nombre}`}
+                              aria-invalid={!isValidInlinePts(inlineVals.ptsLocal)}
                             />
                             {isSaving
                               ? <Loader2 className="size-3 animate-spin text-muted-foreground shrink-0" />
@@ -472,8 +503,9 @@ export function AdminPartidos() {
                               onChange={e => setInlineVals(v => ({ ...v, ptsVisitante: e.target.value }))}
                               onKeyDown={e => handleInlineKeyDown(e, partido, 'visitante')}
                               disabled={isSaving}
-                              className="w-12 text-center tabular-nums font-bold text-sm bg-surface border border-border rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                              className={isValidInlinePts(inlineVals.ptsVisitante) ? INLINE_INPUT_VALID : INLINE_INPUT_INVALID}
                               aria-label={`Puntos ${partido.equipoVisitante?.nombre}`}
+                              aria-invalid={!isValidInlinePts(inlineVals.ptsVisitante)}
                             />
                           </div>
                         ) : jugado ? (
