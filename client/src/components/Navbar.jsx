@@ -5,7 +5,8 @@ const NAV_LINKS = [
   { label: 'Inicio', path: '/' },
   { label: 'Clasificación', path: '/clasificacion' },
   { label: 'Partidos', path: '/partidos' },
-  { label: 'Equipos', path: '/equipos' }
+  { label: 'Equipos', path: '/equipos' },
+  { label: 'Jugadores', path: '/jugadores' }
 ]
 
 export function Navbar() {
