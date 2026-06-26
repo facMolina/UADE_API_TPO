@@ -236,6 +236,59 @@ async function crearLigaHistorica({ nombre, idTemporada, idCategoria, equipos, i
   return liga;
 }
 
+// Crea el fixture de la liga activa (vigente): algunos partidos ya jugados (con
+// resultado y estadísticas por jugador) en fechas pasadas, y varios pendientes a
+// futuro. Así la vista pública muestra "Próximos Partidos" y la clasificación de
+// la liga vigente tiene datos. La liga NO se finaliza (queda 'activa').
+async function crearFixtureLigaActiva({ liga, inscriptos, estadios }) {
+  const jugados = [[0, 1], [2, 3], [4, 5], [0, 2]];
+  let fecha = new Date('2026-05-04');
+  for (let k = 0; k < jugados.length; k++) {
+    const [i, j] = jugados[k];
+    const local = inscriptos[i];
+    const visitante = inscriptos[j];
+    const puntosLocal = 60 + ((k * 9 + 5) % 25);
+    const puntosVisitante = 55 + ((k * 7 + 3) % 25);
+
+    const partido = await Partido.create({
+      idLiga: liga.idLiga,
+      fecha: fecha.toISOString().slice(0, 10),
+      hora: '20:00:00',
+      idEstadio: estadios[k % estadios.length].idEstadio,
+      idLocal: local.equipo.idEquipo,
+      idVisitante: visitante.equipo.idEquipo,
+      puntosLocal,
+      puntosVisitante,
+    });
+    fecha = new Date(fecha.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+    await aplicarResultado(local.part, visitante.part, puntosLocal, puntosVisitante);
+    await EstadisticaJugadorPartido.bulkCreate([
+      ...repartirPuntos(local.titulares, puntosLocal),
+      ...repartirPuntos(visitante.titulares, puntosVisitante),
+    ].map((stat) => ({ idPartido: partido.idPartido, ...stat })));
+  }
+
+  const pendientes = [[1, 3], [5, 6], [7, 8], [9, 0], [2, 4], [6, 8]];
+  let fechaPend = new Date('2026-07-06');
+  for (let k = 0; k < pendientes.length; k++) {
+    const [i, j] = pendientes[k];
+    await Partido.create({
+      idLiga: liga.idLiga,
+      fecha: fechaPend.toISOString().slice(0, 10),
+      hora: '20:00:00',
+      idEstadio: estadios[k % estadios.length].idEstadio,
+      idLocal: inscriptos[i].equipo.idEquipo,
+      idVisitante: inscriptos[j].equipo.idEquipo,
+      puntosLocal: null,
+      puntosVisitante: null,
+    });
+    fechaPend = new Date(fechaPend.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+
+  console.log(`Fixture liga activa: ${jugados.length} jugados + ${pendientes.length} pendientes`);
+}
+
 async function seed() {
   try {
     await sequelize.authenticate();
@@ -281,7 +334,7 @@ async function seed() {
       console.log(equipoCreated ? `Equipo creado: ${equipo.nombre}` : `Equipo ya existía: ${equipo.nombre}`);
 
       // Participacion: inscribe al equipo en la liga demo (stats en 0)
-      const [, partCreated] = await Participacion.findOrCreate({
+      const [participacion, partCreated] = await Participacion.findOrCreate({
         where: { idLiga: liga.idLiga, idEquipo: equipo.idEquipo },
         defaults: { idLiga: liga.idLiga, idEquipo: equipo.idEquipo },
       });
@@ -309,8 +362,16 @@ async function seed() {
         if (plantelCreated) console.log(`      Plantel: ${j.nombre} ${j.apellido} -> ${equipo.nombre}`);
         jugadoresCreados.push(j);
       }
-      equiposCreados.push({ ...equipo.toJSON(), jugadoresCreados });
+      equiposCreados.push({ ...equipo.toJSON(), jugadoresCreados, participacion });
     }
+
+    // Fixture de la liga vigente: partidos jugados + pendientes (próximos).
+    const inscriptosActiva = equiposCreados.map((e) => ({
+      equipo: e,
+      part: e.participacion,
+      titulares: e.jugadoresCreados.slice(0, 5),
+    }));
+    await crearFixtureLigaActiva({ liga, inscriptos: inscriptosActiva, estadios });
 
     // --- Historial: ligas pasadas finalizadas, combinando temporada x categoría ---
     // Reutiliza los mismos equipos/jugadores de arriba bajo otra Liga (categoría y
