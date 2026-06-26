@@ -121,9 +121,9 @@ export function JugadorDetalle() {
           </div>
         ) : planteles.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {planteles.map((plantel, idx) => (
+            {planteles.map((plantel) => (
               <Link
-                key={idx}
+                key={`${plantel.idLiga}-${plantel.idEquipo}`}
                 to={`/equipos/${plantel.Equipo.idEquipo}`}
                 className="bg-[#18181b] border border-[#27272a] rounded-xl p-5 hover:border-[#3f3f46] hover:bg-[#27272a]/20 transition-all flex items-center gap-4 group"
               >

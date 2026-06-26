@@ -55,10 +55,13 @@ const getAll = async (req, res) => {
     const sortField = allowedSortFields.includes(sort) ? sort : 'apellido';
     const sortOrder = order && order.toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
 
+    // Tie-break: idJugador ASC garantiza orden estable cuando el sortField
+    // tiene empates (ej. dos jugadores con mismo apellido). Sin esto, el orden
+    // queda al criterio del motor DB y puede variar entre requests.
     const jugadores = await Jugador.findAll({
       where,
       include: [plantelInclude],
-      order: [[sortField, sortOrder]],
+      order: [[sortField, sortOrder], ['idJugador', 'ASC']],
       distinct: true,
     });
     res.json(jugadores);

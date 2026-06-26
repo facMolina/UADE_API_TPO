@@ -4,10 +4,15 @@ import { getJugadores, getEquipos, getLigas } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 
+const FILTER_DEBOUNCE_MS = 200
+
 export function Jugadores() {
   const [players, setPlayers] = useState([])
   const [teams, setTeams] = useState([])
   const [ligas, setLigas] = useState([])
+  // Conjunto de idEquipo con al menos un jugador en algún plantel: usado para
+  // filtrar el select de Equipo y no ofrecer opciones que devuelvan 0 resultados.
+  const [equiposConJugadores, setEquiposConJugadores] = useState(new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -18,15 +23,21 @@ export function Jugadores() {
   const [categoriaFilter, setCategoriaFilter] = useState('')
 
   useEffect(() => {
-    Promise.all([getEquipos(), getLigas()])
-      .then(([teamsData, ligasData]) => {
+    Promise.all([getEquipos(), getLigas(), getJugadores()])
+      .then(([teamsData, ligasData, allPlayers]) => {
         setTeams(teamsData)
         setLigas(ligasData)
+        // Derivar qué equipos tienen al menos un jugador en plantel
+        const setIds = new Set()
+        allPlayers.forEach(j => {
+          (j.Plantels || []).forEach(p => setIds.add(p.idEquipo))
+        })
+        setEquiposConJugadores(setIds)
       })
       .catch(console.error)
   }, [])
 
-  const fetchPlayers = () => {
+  const fetchPlayers = useCallback(() => {
     setLoading(true)
     setError(null)
     const filters = { sort, order }
@@ -43,13 +54,27 @@ export function Jugadores() {
         setError(err.message)
         setLoading(false)
       })
-  }
-
-  useEffect(() => {
-    fetchPlayers()
   }, [sort, order, equipoFilter, temporadaFilter, categoriaFilter])
 
-  const temporadas = Array.from(new Set(ligas.map(l => l.temporada))).filter(Boolean)
+  // Debounce: si el usuario cambia varios filtros seguidos solo se dispara el
+  // último fetch tras 200ms de inactividad. Respeta el rate limiter (300/15min)
+  // y evita pisar la UI con respuestas fuera de orden.
+  useEffect(() => {
+    const handle = setTimeout(fetchPlayers, FILTER_DEBOUNCE_MS)
+    return () => clearTimeout(handle)
+  }, [fetchPlayers])
+
+  const temporadas = useMemo(
+    () => Array.from(new Set(ligas.map(l => l.temporada))).filter(Boolean),
+    [ligas],
+  )
+
+  // Si ya cargamos el set, filtramos. Si todavía está vacío (cargando), mostramos
+  // todos para no esconder opciones sin razón visible.
+  const teamsParaFiltro = useMemo(() => {
+    if (equiposConJugadores.size === 0) return teams
+    return teams.filter(t => equiposConJugadores.has(t.idEquipo))
+  }, [teams, equiposConJugadores])
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -68,7 +93,7 @@ export function Jugadores() {
               onChange={e => setEquipoFilter(e.target.value)}
             >
               <option value="">Todos</option>
-              {teams.map(t => (
+              {teamsParaFiltro.map(t => (
                 <option key={t.idEquipo} value={t.idEquipo}>{t.nombre}</option>
               ))}
             </select>
