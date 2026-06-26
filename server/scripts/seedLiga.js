@@ -1,5 +1,5 @@
 const sequelize = require('../config/database');
-const { Liga, Equipo, Jugador, Participacion, Plantel } = require('../models');
+const { Liga, Equipo, Jugador, Participacion, Plantel, Temporada, Categoria } = require('../models');
 
 const equiposData = [
   {
@@ -120,11 +120,17 @@ async function seed() {
     console.log('Conexión establecida para el seed.');
     await sequelize.sync();
 
+    const [temporada] = await Temporada.findOrCreate({
+      where: { nombre: process.env.LIGA_TEMPORADA || '1C 2026' },
+    });
+    const [categoria] = await Categoria.findOrCreate({ where: { nombre: 'Juvenil' } });
+
     const ligaNombre = process.env.LIGA_NAME || 'Liga de Basquet Juvenil';
     const [liga, ligaCreated] = await Liga.findOrCreate({
       where: { nombre: ligaNombre },
       defaults: {
-        temporada: process.env.LIGA_TEMPORADA || '1C 2026',
+        idTemporada: temporada.idTemporada,
+        idCategoria: categoria.idCategoria,
         descripcion: process.env.LIGA_DESCRIPCION || 'Liga oficial TPO',
         estado: 'activa',
       },

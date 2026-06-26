@@ -28,7 +28,7 @@ const getById = async (req, res) => {
       include: [
         {
           model: Participacion,
-          include: [{ model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] }],
+          include: [{ model: Liga, attributes: ['idLiga', 'nombre', 'estado'] }],
         },
         {
           model: Partido,

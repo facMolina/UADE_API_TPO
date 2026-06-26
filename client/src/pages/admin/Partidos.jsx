@@ -296,7 +296,7 @@ export function AdminPartidos() {
             <SelectItem value="todas">Todas las ligas</SelectItem>
             {ligas.map(l => (
               <SelectItem key={l.idLiga} value={String(l.idLiga)}>
-                {l.nombre} · {l.temporada}
+                {l.nombre} · {l.Temporada?.nombre}
               </SelectItem>
             ))}
           </SelectContent>
@@ -451,7 +451,7 @@ export function AdminPartidos() {
             <div className="space-y-2">
               <Label>Liga</Label>
               {editing ? (
-                <Input value={`${editing.Liga?.nombre || ''} · ${editing.Liga?.temporada || ''}`} disabled />
+                <Input value={`${editing.Liga?.nombre || ''} · ${editing.Liga?.Temporada?.nombre || ''}`} disabled />
               ) : (
                 <Select value={form.idLiga} onValueChange={handleLigaChange} disabled={saving}>
                   <SelectTrigger className="w-full">
@@ -460,7 +460,7 @@ export function AdminPartidos() {
                   <SelectContent>
                     {ligasActivas.map(l => (
                       <SelectItem key={l.idLiga} value={String(l.idLiga)}>
-                        {l.nombre} · {l.temporada}
+                        {l.nombre} · {l.Temporada?.nombre}
                       </SelectItem>
                     ))}
                   </SelectContent>

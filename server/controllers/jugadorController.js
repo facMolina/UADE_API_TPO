@@ -19,7 +19,7 @@ const getAll = async (req, res) => {
       include: [{
         model: Plantel,
         include: [
-          { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+          { model: Liga, attributes: ['idLiga', 'nombre', 'estado'] },
           { model: Equipo, attributes: ['idEquipo', 'nombre'] },
         ],
       }],
@@ -38,7 +38,7 @@ const getById = async (req, res) => {
         {
           model: Plantel,
           include: [
-            { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+            { model: Liga, attributes: ['idLiga', 'nombre', 'estado'] },
             { model: Equipo, attributes: ['idEquipo', 'nombre'] },
           ],
         },

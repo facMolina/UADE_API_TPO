@@ -1,5 +1,5 @@
 const sequelize = require('../config/database');
-const { Liga, Equipo, Jugador, Participacion, Plantel, Partido } = require('../models');
+const { Liga, Equipo, Jugador, Participacion, Plantel, Partido, Temporada, Categoria } = require('../models');
 
 // Guardia contra ejecución accidental en producción.
 // Este script borra TODO el contenido de la DB. NUNCA debe correrse en prod.
@@ -145,9 +145,15 @@ async function reseed() {
     // --- Crear datos frescos ---
     console.log('\nCargando datos de prueba...');
 
+    const [temporada] = await Temporada.findOrCreate({
+      where: { nombre: process.env.LIGA_TEMPORADA || '1C 2026' },
+    });
+    const [categoria] = await Categoria.findOrCreate({ where: { nombre: 'Juvenil' } });
+
     const liga = await Liga.create({
       nombre: process.env.LIGA_NAME || 'Liga de Basquet Juvenil',
-      temporada: process.env.LIGA_TEMPORADA || '1C 2026',
+      idTemporada: temporada.idTemporada,
+      idCategoria: categoria.idCategoria,
       descripcion: process.env.LIGA_DESCRIPCION || 'Liga oficial TPO',
       estado: 'activa',
     });

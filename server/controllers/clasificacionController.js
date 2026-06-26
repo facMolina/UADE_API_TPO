@@ -17,7 +17,7 @@ const getClasificacion = async (req, res) => {
   const { idLiga } = validation.data;
 
   try {
-    const liga = await Liga.findByPk(idLiga, { attributes: ['idLiga', 'nombre', 'temporada', 'estado'] });
+    const liga = await Liga.findByPk(idLiga, { attributes: ['idLiga', 'nombre', 'estado'] });
     if (!liga) {
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
