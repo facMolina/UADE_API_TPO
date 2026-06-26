@@ -21,6 +21,7 @@ router.delete('/:id/participaciones/:idEquipo', validateId, authenticateJWT, par
 // Plantel
 router.get('/:id/plantel', validateId, plantelController.getByLiga);
 router.post('/:id/plantel', validateId, authenticateJWT, plantelController.agregar);
+router.put('/:id/plantel/:idJugador', validateId, authenticateJWT, plantelController.actualizar);
 router.delete('/:id/plantel/:idJugador', validateId, authenticateJWT, plantelController.quitar);
 
 // Clonar / Finalizar

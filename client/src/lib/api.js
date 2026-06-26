@@ -182,10 +182,17 @@ export async function getPlantel(idLiga) {
   return fetchPublic(`/ligas/${idLiga}/plantel`)
 }
 
-export async function agregarAlPlantel(idLiga, idJugador, idEquipo) {
+export async function agregarAlPlantel(idLiga, idJugador, idEquipo, numero) {
   return fetchProtected(`/ligas/${idLiga}/plantel`, {
     method: 'POST',
-    body: JSON.stringify({ idJugador, idEquipo }),
+    body: JSON.stringify({ idJugador, idEquipo, numero: numero ?? null }),
+  })
+}
+
+export async function actualizarNumeroPlantel(idLiga, idJugador, numero) {
+  return fetchProtected(`/ligas/${idLiga}/plantel/${idJugador}`, {
+    method: 'PUT',
+    body: JSON.stringify({ numero }),
   })
 }
 
@@ -223,8 +230,13 @@ export async function deleteEquipo(id) {
 
 // --- Jugadores ---
 
-export async function getJugadores() {
-  return fetchPublic('/jugadores')
+export async function getJugadores(filters = {}) {
+  const queryParams = new URLSearchParams()
+  if (filters.idCategoria) queryParams.append('idCategoria', filters.idCategoria)
+
+  const query = queryParams.toString()
+  const url = query ? `/jugadores?${query}` : '/jugadores'
+  return fetchPublic(url)
 }
 
 export async function getJugadorById(id) {

@@ -12,6 +12,13 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -44,7 +51,9 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 
-const EMPTY_FORM = { nombre: '', apellido: '', categoria: '' }
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot']
+
+const EMPTY_FORM = { nombre: '', apellido: '', fechaNacimiento: '', altura: '', posicion: '' }
 
 export function AdminJugadores() {
   useDocumentTitle('Jugadores | Admin')
@@ -82,21 +91,31 @@ export function AdminJugadores() {
 
   const openEdit = (jugador) => {
     setEditing(jugador)
-    setForm({ nombre: jugador.nombre, apellido: jugador.apellido, categoria: jugador.categoria })
+    setForm({
+      nombre: jugador.nombre,
+      apellido: jugador.apellido,
+      fechaNacimiento: jugador.fechaNacimiento || '',
+      altura: jugador.altura != null ? String(jugador.altura) : '',
+      posicion: jugador.posicion || '',
+    })
     setFormError(null)
     setDialogOpen(true)
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const data = {
-      nombre: form.nombre.trim(),
-      apellido: form.apellido.trim(),
-      categoria: form.categoria.trim(),
-    }
-    if (!data.nombre || !data.apellido || !data.categoria) {
-      setFormError('Completá nombre, apellido y categoría.')
+    const nombre = form.nombre.trim()
+    const apellido = form.apellido.trim()
+    if (!nombre || !apellido) {
+      setFormError('Completá nombre y apellido.')
       return
+    }
+    const data = {
+      nombre,
+      apellido,
+      fechaNacimiento: form.fechaNacimiento || null,
+      altura: form.altura ? Number(form.altura) : null,
+      posicion: form.posicion || null,
     }
     setFormError(null)
     setSaving(true)
@@ -135,8 +154,7 @@ export function AdminJugadores() {
   }
 
   const filtered = jugadores.filter(j =>
-    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase()) ||
-    j.categoria.toLowerCase().includes(search.toLowerCase())
+    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase())
   )
 
   if (error) {
@@ -159,7 +177,7 @@ export function AdminJugadores() {
       <div className="relative max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Buscar por nombre o categoría..."
+          placeholder="Buscar por nombre..."
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="pl-9"
@@ -172,7 +190,9 @@ export function AdminJugadores() {
             <TableHeader>
               <TableRow>
                 <TableHead>Jugador</TableHead>
-                <TableHead>Categoría</TableHead>
+                <TableHead>Posición</TableHead>
+                <TableHead className="text-center">Edad</TableHead>
+                <TableHead className="text-center">Altura</TableHead>
                 <TableHead className="text-center">Torneos jugados</TableHead>
                 <TableHead className="text-center">Torneos ganados</TableHead>
                 <TableHead className="w-16 text-right">Acciones</TableHead>
@@ -191,12 +211,14 @@ export function AdminJugadores() {
                     <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-6 mx-auto" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-6 mx-auto" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-6 mx-auto" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-6 mx-auto" /></TableCell>
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
                   </TableRow>
                 ))
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="p-0">
+                  <TableCell colSpan={7} className="p-0">
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><User /></EmptyMedia>
@@ -230,7 +252,15 @@ export function AdminJugadores() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{jugador.categoria}</Badge>
+                      {jugador.posicion
+                        ? <Badge variant="secondary">{jugador.posicion}</Badge>
+                        : <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell className="text-center text-muted-foreground tabular-nums">
+                      {jugador.edad ?? '—'}
+                    </TableCell>
+                    <TableCell className="text-center text-muted-foreground tabular-nums">
+                      {jugador.altura ? `${jugador.altura} cm` : '—'}
                     </TableCell>
                     <TableCell className="text-center text-muted-foreground tabular-nums">
                       {jugador.torneosJugados ?? 0}
@@ -312,16 +342,47 @@ export function AdminJugadores() {
                 />
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="fechaNacimiento">Fecha de nacimiento</Label>
+                <Input
+                  id="fechaNacimiento"
+                  type="date"
+                  value={form.fechaNacimiento}
+                  onChange={e => setForm(f => ({ ...f, fechaNacimiento: e.target.value }))}
+                  disabled={saving}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="altura">Altura (cm)</Label>
+                <Input
+                  id="altura"
+                  type="number"
+                  min={50}
+                  max={260}
+                  value={form.altura}
+                  onChange={e => setForm(f => ({ ...f, altura: e.target.value }))}
+                  placeholder="Ej: 188"
+                  disabled={saving}
+                />
+              </div>
+            </div>
             <div className="space-y-2">
-              <Label htmlFor="categoria">Categoría</Label>
-              <Input
-                id="categoria"
-                value={form.categoria}
-                onChange={e => setForm(f => ({ ...f, categoria: e.target.value }))}
-                placeholder="Ej: Mayores"
-                maxLength={100}
+              <Label htmlFor="posicion">Posición</Label>
+              <Select
+                value={form.posicion}
+                onValueChange={v => setForm(f => ({ ...f, posicion: v }))}
                 disabled={saving}
-              />
+              >
+                <SelectTrigger className="w-full" id="posicion">
+                  <SelectValue placeholder="Elegí una posición" />
+                </SelectTrigger>
+                <SelectContent>
+                  {POSICIONES.map(p => (
+                    <SelectItem key={p} value={p}>{p}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {formError && (
               <Badge variant="destructive" className="whitespace-normal text-left h-auto py-1.5">

@@ -1,30 +1,72 @@
 const { z } = require('zod');
-const { Jugador, Plantel, Equipo, Liga } = require('../models');
+const { Jugador, Plantel, Equipo, Liga, Temporada, Categoria } = require('../models');
+
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot'];
 
 const jugadorCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
   apellido: z.string().min(1, { message: 'El apellido es requerido' }).max(255),
-  categoria: z.string().min(1, { message: 'La categoría es requerida' }).max(100),
+  fechaNacimiento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }).nullable().optional(),
+  altura: z.number().int().min(50, { message: 'Altura inválida' }).max(260, { message: 'Altura inválida' }).nullable().optional(),
+  posicion: z.enum(POSICIONES, { message: 'Posición inválida' }).nullable().optional(),
 }).strict();
 
 const jugadorUpdateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
   apellido: z.string().min(1, { message: 'El apellido es requerido' }).max(255).optional(),
-  categoria: z.string().min(1, { message: 'La categoría es requerida' }).max(100).optional(),
+  fechaNacimiento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }).nullable().optional(),
+  altura: z.number().int().min(50, { message: 'Altura inválida' }).max(260, { message: 'Altura inválida' }).nullable().optional(),
+  posicion: z.enum(POSICIONES, { message: 'Posición inválida' }).nullable().optional(),
 }).strict();
 
+const includePlantel = (ligaWhere) => ({
+  model: Plantel,
+  // required:true es necesario para que el filtro de idCategoria (where anidado
+  // en Liga) excluya jugadores sin coincidencia, en vez de devolverlos con
+  // Plantel en null (LEFT JOIN externo + INNER JOIN interno no se propaga solo).
+  required: !!ligaWhere,
+  include: [
+    {
+      model: Liga,
+      attributes: ['idLiga', 'nombre', 'estado'],
+      where: ligaWhere,
+      include: [
+        { model: Temporada, attributes: ['idTemporada', 'nombre'] },
+        { model: Categoria, as: 'Categoria', attributes: ['idCategoria', 'nombre'] },
+      ],
+    },
+    { model: Equipo, attributes: ['idEquipo', 'nombre'] },
+  ],
+});
+
+// Edad calculada al vuelo desde fechaNacimiento; no se persiste.
+const calcularEdad = (fechaNacimiento) => {
+  if (!fechaNacimiento) return null;
+  const hoy = new Date();
+  const nacimiento = new Date(fechaNacimiento);
+  let edad = hoy.getFullYear() - nacimiento.getFullYear();
+  const aunNoCumplio = hoy.getMonth() < nacimiento.getMonth() ||
+    (hoy.getMonth() === nacimiento.getMonth() && hoy.getDate() < nacimiento.getDate());
+  if (aunNoCumplio) edad--;
+  return edad;
+};
+
+const conEdad = (jugador) => ({ ...jugador.toJSON(), edad: calcularEdad(jugador.fechaNacimiento) });
+
 const getAll = async (req, res) => {
+  let ligaWhere;
+  if (req.query.idCategoria !== undefined) {
+    const idCategoria = Number(req.query.idCategoria);
+    if (!Number.isInteger(idCategoria) || idCategoria <= 0) {
+      return res.status(400).json({ error: 'idCategoria inválido' });
+    }
+    ligaWhere = { idCategoria };
+  }
   try {
     const jugadores = await Jugador.findAll({
-      include: [{
-        model: Plantel,
-        include: [
-          { model: Liga, attributes: ['idLiga', 'nombre', 'estado'] },
-          { model: Equipo, attributes: ['idEquipo', 'nombre'] },
-        ],
-      }],
+      include: [includePlantel(ligaWhere)],
     });
-    res.json(jugadores);
+    res.json(jugadores.map(conEdad));
   } catch (error) {
     console.error('Error al obtener jugadores:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -34,20 +76,12 @@ const getAll = async (req, res) => {
 const getById = async (req, res) => {
   try {
     const jugador = await Jugador.findByPk(req.params.id, {
-      include: [
-        {
-          model: Plantel,
-          include: [
-            { model: Liga, attributes: ['idLiga', 'nombre', 'estado'] },
-            { model: Equipo, attributes: ['idEquipo', 'nombre'] },
-          ],
-        },
-      ],
+      include: [includePlantel()],
     });
     if (!jugador) {
       return res.status(404).json({ error: 'Jugador no encontrado' });
     }
-    res.json(jugador);
+    res.json(conEdad(jugador));
   } catch (error) {
     console.error('Error al obtener jugador:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -61,7 +95,7 @@ const create = async (req, res) => {
   }
   try {
     const jugador = await Jugador.create(validation.data);
-    res.status(201).json(jugador);
+    res.status(201).json(conEdad(jugador));
   } catch (error) {
     console.error('Error al crear jugador:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -84,7 +118,7 @@ const update = async (req, res) => {
       return res.status(404).json({ error: 'Jugador no encontrado' });
     }
     await jugador.update(validation.data);
-    res.json(jugador);
+    res.json(conEdad(jugador));
   } catch (error) {
     console.error('Error al actualizar jugador:', error);
     res.status(500).json({ error: 'Error interno del servidor' });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -11,10 +11,12 @@ import {
   inscribirEquipo,
   desinscribirEquipo,
   agregarAlPlantel,
+  actualizarNumeroPlantel,
   quitarDelPlantel,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
@@ -70,9 +72,15 @@ export function AdminLigaDetalle() {
   // Plantel
   const [plantelEquipo, setPlantelEquipo] = useState('')
   const [plantelJugador, setPlantelJugador] = useState('')
+  const [plantelNumero, setPlantelNumero] = useState('')
   const [agregando, setAgregando] = useState(false)
   const [toRemove, setToRemove] = useState(null)
   const [removing, setRemoving] = useState(false)
+
+  // Edición de dorsal
+  const [editingNumero, setEditingNumero] = useState(null) // idJugador en edición
+  const [numeroValue, setNumeroValue] = useState('')
+  const [savingNumero, setSavingNumero] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -156,14 +164,34 @@ export function AdminLigaDetalle() {
     if (!plantelEquipo || !plantelJugador) return
     setAgregando(true)
     try {
-      const nuevo = await agregarAlPlantel(idLiga, Number(plantelJugador), Number(plantelEquipo))
+      const nuevo = await agregarAlPlantel(idLiga, Number(plantelJugador), Number(plantelEquipo), plantelNumero ? Number(plantelNumero) : null)
       setPlantel(prev => [...prev, nuevo])
       toast.success(`${nuevo.Jugador?.nombre} ${nuevo.Jugador?.apellido} agregado a ${nuevo.Equipo?.nombre}`)
       setPlantelJugador('')
+      setPlantelNumero('')
     } catch (err) {
       toast.error('No se pudo agregar al plantel', { description: err.message })
     } finally {
       setAgregando(false)
+    }
+  }
+
+  const handleEditarNumero = (entry) => {
+    setEditingNumero(entry.idJugador)
+    setNumeroValue(entry.numero != null ? String(entry.numero) : '')
+  }
+
+  const handleGuardarNumero = async (entry) => {
+    setSavingNumero(true)
+    try {
+      const numero = numeroValue === '' ? null : Number(numeroValue)
+      await actualizarNumeroPlantel(idLiga, entry.idJugador, numero)
+      setPlantel(prev => prev.map(p => p.idJugador === entry.idJugador ? { ...p, numero } : p))
+      setEditingNumero(null)
+    } catch (err) {
+      toast.error('No se pudo actualizar el dorsal', { description: err.message })
+    } finally {
+      setSavingNumero(false)
     }
   }
 
@@ -379,11 +407,24 @@ export function AdminLigaDetalle() {
                       <SelectContent>
                         {jugadoresDisponibles.map(j => (
                           <SelectItem key={j.idJugador} value={String(j.idJugador)}>
-                            {j.nombre} {j.apellido} · {j.categoria}
+                            {j.nombre} {j.apellido}{j.posicion ? ` · ${j.posicion}` : ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="w-full sm:w-24 space-y-2">
+                    <Label htmlFor="plantelNumero">Dorsal</Label>
+                    <Input
+                      id="plantelNumero"
+                      type="number"
+                      min={0}
+                      max={99}
+                      placeholder="N°"
+                      value={plantelNumero}
+                      onChange={e => setPlantelNumero(e.target.value)}
+                      disabled={agregando}
+                    />
                   </div>
                   <Button
                     onClick={handleAgregarJugador}
@@ -453,19 +494,54 @@ export function AdminLigaDetalle() {
                               <p className="text-sm font-medium truncate">
                                 {entry.Jugador?.nombre} {entry.Jugador?.apellido}
                               </p>
-                              <p className="text-xs text-muted-foreground">{entry.Jugador?.categoria}</p>
+                              <p className="text-xs text-muted-foreground">{entry.Jugador?.posicion || 'Sin posición'}</p>
                             </div>
-                            {esActiva && (
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Quitar a ${entry.Jugador?.nombre} ${entry.Jugador?.apellido}`}
-                                className="text-muted-foreground hover:text-destructive shrink-0"
-                                onClick={() => setToRemove(entry)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            )}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {esActiva && editingNumero === entry.idJugador ? (
+                                <>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    max={99}
+                                    autoFocus
+                                    value={numeroValue}
+                                    onChange={e => setNumeroValue(e.target.value)}
+                                    className="w-16 h-8"
+                                    disabled={savingNumero}
+                                  />
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Guardar dorsal"
+                                    disabled={savingNumero}
+                                    onClick={() => handleGuardarNumero(entry)}
+                                  >
+                                    <Check />
+                                  </Button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={!esActiva}
+                                  onClick={() => handleEditarNumero(entry)}
+                                  className="flex size-8 items-center justify-center rounded-full border text-xs font-bold text-muted-foreground hover:border-foreground/30 disabled:cursor-default disabled:hover:border-border"
+                                  aria-label={`Editar dorsal de ${entry.Jugador?.nombre} ${entry.Jugador?.apellido}`}
+                                >
+                                  {entry.numero ?? '–'}
+                                </button>
+                              )}
+                              {esActiva && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Quitar a ${entry.Jugador?.nombre} ${entry.Jugador?.apellido}`}
+                                  className="text-muted-foreground hover:text-destructive shrink-0"
+                                  onClick={() => setToRemove(entry)}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              )}
+                            </div>
                           </li>
                         ))}
                       </ul>
