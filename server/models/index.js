@@ -8,6 +8,7 @@ const Plantel = require('./Plantel');
 const Temporada = require('./Temporada');
 const Categoria = require('./Categoria');
 const Estadio = require('./Estadio');
+const EstadisticaJugadorPartido = require('./EstadisticaJugadorPartido');
 
 // ---------------------------------------------------------------------------
 // Relaciones
@@ -54,6 +55,14 @@ Liga.belongsTo(Temporada, { foreignKey: 'idTemporada' });
 Categoria.hasMany(Liga, { foreignKey: 'idCategoria', as: 'ligas', onDelete: 'RESTRICT' });
 Liga.belongsTo(Categoria, { foreignKey: 'idCategoria', as: 'Categoria' });
 
+// Partido 1:N EstadisticaJugadorPartido (ON DELETE CASCADE — borrar partido borra sus stats)
+Partido.hasMany(EstadisticaJugadorPartido, { foreignKey: 'idPartido', onDelete: 'CASCADE' });
+EstadisticaJugadorPartido.belongsTo(Partido, { foreignKey: 'idPartido' });
+
+// Jugador 1:N EstadisticaJugadorPartido (ON DELETE RESTRICT — no borrar jugador con stats)
+Jugador.hasMany(EstadisticaJugadorPartido, { foreignKey: 'idJugador', onDelete: 'RESTRICT' });
+EstadisticaJugadorPartido.belongsTo(Jugador, { foreignKey: 'idJugador' });
+
 module.exports = {
   Liga,
   Usuario,
@@ -65,4 +74,5 @@ module.exports = {
   Temporada,
   Categoria,
   Estadio,
+  EstadisticaJugadorPartido,
 };

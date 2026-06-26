@@ -14,6 +14,7 @@ import {
   getPartidos,
   getLigas,
   getParticipaciones,
+  getPlantel,
   createPartido,
   updatePartido,
   deletePartido,
@@ -72,6 +73,18 @@ import {
 
 const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', lugar: '' }
 
+const STAT_COLUMNS = [
+  { key: 'puntos', label: 'PTS' },
+  { key: 'rebotes', label: 'REB' },
+  { key: 'asistencias', label: 'AST' },
+  { key: 'robos', label: 'ROB' },
+  { key: 'tapones', label: 'TAP' },
+  { key: 'perdidas', label: 'PER' },
+  { key: 'faltas', label: 'FAL' },
+]
+
+const EMPTY_STAT_ROW = { puntos: '0', rebotes: '0', asistencias: '0', robos: '0', tapones: '0', perdidas: '0', faltas: '0' }
+
 export function AdminPartidos() {
   useDocumentTitle('Partidos | Admin')
   const [partidos, setPartidos] = useState([])
@@ -99,6 +112,9 @@ export function AdminPartidos() {
   const [resultForm, setResultForm] = useState({ puntosLocal: '', puntosVisitante: '' })
   const [resultError, setResultError] = useState(null)
   const [savingResult, setSavingResult] = useState(false)
+  const [plantelPartido, setPlantelPartido] = useState([])
+  const [loadingPlantel, setLoadingPlantel] = useState(false)
+  const [statsForm, setStatsForm] = useState({})
 
   // Eliminar
   const [toDelete, setToDelete] = useState(null)
@@ -215,6 +231,29 @@ export function AdminPartidos() {
       puntosVisitante: partido.puntosVisitante !== null ? String(partido.puntosVisitante) : '',
     })
     setResultError(null)
+    setPlantelPartido([])
+    setStatsForm({})
+    setLoadingPlantel(true)
+    getPlantel(partido.idLiga)
+      .then(entries => {
+        const delPartido = entries.filter(e => e.idEquipo === partido.idLocal || e.idEquipo === partido.idVisitante)
+        setPlantelPartido(delPartido)
+        const existentes = new Map((partido.EstadisticaJugadorPartidos || []).map(e => [e.idJugador, e]))
+        const initial = {}
+        delPartido.forEach(entry => {
+          const previa = existentes.get(entry.idJugador)
+          initial[entry.idJugador] = previa
+            ? Object.fromEntries(STAT_COLUMNS.map(c => [c.key, String(previa[c.key] ?? 0)]))
+            : { ...EMPTY_STAT_ROW }
+        })
+        setStatsForm(initial)
+      })
+      .catch(err => toast.error('No se pudo cargar el plantel de la liga', { description: err.message }))
+      .finally(() => setLoadingPlantel(false))
+  }
+
+  const handleStatChange = (idJugador, campo, valor) => {
+    setStatsForm(prev => ({ ...prev, [idJugador]: { ...prev[idJugador], [campo]: valor } }))
   }
 
   const handleSubmitResultado = async (e) => {
@@ -227,15 +266,26 @@ export function AdminPartidos() {
       return
     }
     setResultError(null)
+    const estadisticas = plantelPartido.map(entry => {
+      const stats = statsForm[entry.idJugador] || EMPTY_STAT_ROW
+      const row = { idJugador: entry.idJugador }
+      STAT_COLUMNS.forEach(c => { row[c.key] = Number(stats[c.key]) || 0 })
+      return row
+    })
+
+    setResultError(null)
     setSavingResult(true)
     try {
-      await cargarResultado(resultTarget.idPartido, pl, pv)
+      const actualizado = await cargarResultado(resultTarget.idPartido, pl, pv, estadisticas)
       setPartidos(prev => prev.map(p =>
         p.idPartido === resultTarget.idPartido ? { ...p, puntosLocal: pl, puntosVisitante: pv } : p
       ))
       toast.success('Resultado cargado', {
         description: `${resultTarget.equipoLocal?.nombre} ${pl} - ${pv} ${resultTarget.equipoVisitante?.nombre}. Las estadísticas se actualizaron automáticamente.`,
       })
+      if (actualizado.warnings?.length > 0) {
+        actualizado.warnings.forEach(w => toast.warning('Atención', { description: w }))
+      }
       setResultTarget(null)
     } catch (err) {
       setResultError(err.message)
@@ -565,7 +615,7 @@ export function AdminPartidos() {
 
       {/* Modal resultado */}
       <Dialog open={!!resultTarget} onOpenChange={(open) => !open && !savingResult && setResultTarget(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {resultTarget?.puntosLocal !== null ? 'Modificar resultado' : 'Cargar resultado'}
@@ -617,6 +667,64 @@ export function AdminPartidos() {
                 ? 'Este partido ya tiene resultado: al guardar se revierten las estadísticas anteriores y se aplican las nuevas.'
                 : 'Al confirmar, se actualizan automáticamente las estadísticas de ambos equipos.'}
             </p>
+
+            <div className="space-y-4">
+              <Label>Estadísticas por jugador (opcional)</Label>
+              {loadingPlantel ? (
+                <Skeleton className="h-32 w-full" />
+              ) : plantelPartido.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Ningún jugador de estos equipos está en el plantel de la liga.
+                </p>
+              ) : (
+                [resultTarget?.idLocal, resultTarget?.idVisitante].map(idEquipo => {
+                  const jugadoresEquipo = plantelPartido.filter(e => e.idEquipo === idEquipo)
+                  if (jugadoresEquipo.length === 0) return null
+                  const nombreEquipo = idEquipo === resultTarget?.idLocal
+                    ? resultTarget?.equipoLocal?.nombre
+                    : resultTarget?.equipoVisitante?.nombre
+                  return (
+                    <div key={idEquipo} className="space-y-2">
+                      <p className="text-sm font-semibold">{nombreEquipo}</p>
+                      <div className="overflow-x-auto rounded-md border">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b bg-muted/40">
+                              <th className="text-left font-medium px-2 py-1.5 min-w-32">Jugador</th>
+                              {STAT_COLUMNS.map(c => (
+                                <th key={c.key} className="text-center font-medium px-1 py-1.5 w-14">{c.label}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {jugadoresEquipo.map(entry => (
+                              <tr key={entry.idJugador} className="border-b last:border-0">
+                                <td className="px-2 py-1 truncate max-w-40">
+                                  {entry.Jugador?.nombre} {entry.Jugador?.apellido}
+                                </td>
+                                {STAT_COLUMNS.map(c => (
+                                  <td key={c.key} className="px-1 py-1">
+                                    <Input
+                                      type="number"
+                                      min={0}
+                                      max={999}
+                                      className="h-8 text-center tabular-nums px-1"
+                                      value={statsForm[entry.idJugador]?.[c.key] ?? '0'}
+                                      onChange={e => handleStatChange(entry.idJugador, c.key, e.target.value)}
+                                      disabled={savingResult}
+                                    />
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
 
             {resultError && (
               <p className="text-sm text-destructive border border-destructive/30 bg-destructive/5 rounded-md px-3 py-2">

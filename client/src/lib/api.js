@@ -239,8 +239,13 @@ export async function getJugadores(filters = {}) {
   return fetchPublic(url)
 }
 
-export async function getJugadorById(id) {
-  return fetchPublic(`/jugadores/${id}`)
+export async function getJugadorById(id, filters = {}) {
+  const queryParams = new URLSearchParams()
+  if (filters.idTemporada) queryParams.append('idTemporada', filters.idTemporada)
+
+  const query = queryParams.toString()
+  const url = query ? `/jugadores/${id}?${query}` : `/jugadores/${id}`
+  return fetchPublic(url)
 }
 
 export async function createJugador(data) {
@@ -284,10 +289,12 @@ export async function deletePartido(id) {
   return fetchProtected(`/partidos/${id}`, { method: 'DELETE' })
 }
 
-export async function cargarResultado(id, puntosLocal, puntosVisitante) {
+export async function cargarResultado(id, puntosLocal, puntosVisitante, estadisticas) {
+  const body = { puntosLocal, puntosVisitante }
+  if (estadisticas !== undefined) body.estadisticas = estadisticas
   return fetchProtected(`/partidos/${id}/resultado`, {
     method: 'POST',
-    body: JSON.stringify({ puntosLocal, puntosVisitante }),
+    body: JSON.stringify(body),
   })
 }
 
