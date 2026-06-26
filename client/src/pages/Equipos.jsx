@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getEquipos } from '@/lib/api'
+import { getEquipos, getLigas, getParticipaciones, getCategorias } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Link } from 'react-router-dom'
@@ -11,12 +11,41 @@ export function Equipos() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
+  const [categorias, setCategorias] = useState([])
+  const [categoriaFilter, setCategoriaFilter] = useState('todas')
+  const [ligasDeCategoria, setLigasDeCategoria] = useState([])
+  const [ligaFilter, setLigaFilter] = useState('')
+
+  useEffect(() => {
+    getCategorias().then(setCategorias).catch(() => {})
+  }, [])
+
   const fetchEquipos = () => {
     setLoading(true)
     setError(null)
-    getEquipos()
-      .then(data => {
-        setTeams(data)
+
+    if (categoriaFilter === 'todas') {
+      getEquipos()
+        .then(data => {
+          setTeams(data)
+          setLoading(false)
+        })
+        .catch(err => {
+          setError(err.message)
+          setLoading(false)
+        })
+      return
+    }
+
+    if (!ligaFilter) {
+      setTeams([])
+      setLoading(false)
+      return
+    }
+
+    getParticipaciones(Number(ligaFilter))
+      .then(parts => {
+        setTeams(parts.map(p => p.Equipo).filter(Boolean))
         setLoading(false)
       })
       .catch(err => {
@@ -27,7 +56,16 @@ export function Equipos() {
 
   useEffect(() => {
     fetchEquipos()
-  }, [])
+  }, [categoriaFilter, ligaFilter])
+
+  const handleCategoriaChange = (idCategoria) => {
+    setCategoriaFilter(idCategoria)
+    setLigaFilter('')
+    setLigasDeCategoria([])
+    if (idCategoria !== 'todas') {
+      getLigas(idCategoria).then(setLigasDeCategoria).catch(() => {})
+    }
+  }
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -37,6 +75,45 @@ export function Equipos() {
           <p className="text-[#a1a1aa] text-lg font-light">Todos los equipos participando en la temporada actual.</p>
           {loading && <p className="text-[#ffb599] text-sm font-medium animate-pulse">Cargando directorio...</p>}
         </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-8">
+        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+          <button
+            onClick={() => handleCategoriaChange('todas')}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+              categoriaFilter === 'todas' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+            }`}
+          >
+            Todas
+          </button>
+          {categorias.map(c => (
+            <button
+              key={c.idCategoria}
+              onClick={() => handleCategoriaChange(String(c.idCategoria))}
+              className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                categoriaFilter === String(c.idCategoria) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+              }`}
+            >
+              {c.nombre}
+            </button>
+          ))}
+        </div>
+
+        {categoriaFilter !== 'todas' && (
+          <select
+            value={ligaFilter}
+            onChange={e => setLigaFilter(e.target.value)}
+            className="bg-[#18181b] border border-[#27272a] rounded-lg px-4 py-2 text-sm font-medium text-[#fafafa] shadow-sm focus:outline-none focus:border-[#ffb599]/50"
+          >
+            <option value="">
+              {ligasDeCategoria.length === 0 ? 'No hay ligas en esta categoría' : 'Elegí una liga'}
+            </option>
+            {ligasDeCategoria.map(l => (
+              <option key={l.idLiga} value={l.idLiga}>{l.nombre} · {l.Temporada?.nombre}</option>
+            ))}
+          </select>
+        )}
       </div>
 
       {loading ? (
@@ -50,14 +127,18 @@ export function Equipos() {
           ))}
         </div>
       ) : error ? (
-        <ErrorMessage 
-          title="No pudimos cargar los equipos" 
+        <ErrorMessage
+          title="No pudimos cargar los equipos"
           message="Ocurrió un error de conexión al buscar el directorio de equipos de la liga."
           onRetry={fetchEquipos}
         />
       ) : teams.length === 0 ? (
         <div className="text-center py-16 bg-[#18181b] rounded-2xl border border-[#27272a]">
-          <p className="text-[#71717a] text-lg">No hay equipos registrados.</p>
+          <p className="text-[#71717a] text-lg">
+            {categoriaFilter !== 'todas' && !ligaFilter
+              ? 'Elegí una liga para ver sus equipos.'
+              : 'No hay equipos registrados.'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
