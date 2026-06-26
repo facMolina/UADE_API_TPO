@@ -124,6 +124,22 @@ const ESTADIOS = [
   { nombre: 'Estadio Cubierto Oeste', direccion: null },
 ];
 
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot'];
+
+// Atributos físicos variados y deterministas a partir del índice global del
+// jugador, para que el seed tenga edad/altura/posición y no queden todos en '—'.
+function atributosFisicos(idx) {
+  const edad = 18 + (idx % 13); // 18..30
+  const anioNac = 2026 - edad;
+  const mes = String((idx % 12) + 1).padStart(2, '0');
+  const dia = String((idx % 27) + 1).padStart(2, '0');
+  return {
+    fechaNacimiento: `${anioNac}-${mes}-${dia}`,
+    altura: 175 + ((idx * 7) % 31), // 175..205 cm
+    posicion: POSICIONES[idx % POSICIONES.length],
+  };
+}
+
 // Aplica un resultado a las Participacion de ambos equipos (misma fórmula que
 // partidoController.cargarResultado). El seed corre offline sobre una DB recién
 // creada, así que no necesita transacción/lock: no hay concurrencia posible.
@@ -325,6 +341,7 @@ async function seed() {
     console.log(ligaCreated ? `Liga creada: ${liga.nombre}` : `Liga ya existía: ${liga.nombre}`);
 
     const equiposCreados = [];
+    let jugadorSeq = 0;
     for (const data of equiposData) {
       // Equipo: entidad permanente, ya no tiene idLiga
       const [equipo, equipoCreated] = await Equipo.findOrCreate({
@@ -350,8 +367,9 @@ async function seed() {
         // porque homónimos (mismo nombre+apellido) son legítimos en el dominio.
         const [j, jCreated] = await Jugador.findOrCreate({
           where: { nombre: jugador.nombre, apellido: jugador.apellido },
-          defaults: jugador,
+          defaults: { ...jugador, ...atributosFisicos(jugadorSeq) },
         });
+        jugadorSeq++;
         console.log(jCreated ? `    Jugador creado: ${j.nombre} ${j.apellido}` : `    Jugador ya existía: ${j.nombre} ${j.apellido}`);
 
         // Plantel: asocia jugador a equipo en la liga demo
