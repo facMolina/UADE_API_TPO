@@ -4,6 +4,7 @@ import { Footer } from '@/components/Footer'
 import { Home } from '@/pages/Home'
 import { Clasificacion } from '@/pages/Clasificacion'
 import { Partidos } from '@/pages/Partidos'
+import { PartidoDetalle } from '@/pages/PartidoDetalle'
 import { Equipos } from '@/pages/Equipos'
 import { EquipoDetalle } from '@/pages/EquipoDetalle'
 import { Jugadores } from '@/pages/Jugadores'
@@ -45,6 +46,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/clasificacion" element={<Clasificacion />} />
             <Route path="/partidos" element={<Partidos />} />
+            <Route path="/partidos/:id" element={<PartidoDetalle />} />
             <Route path="/equipos" element={<Equipos />} />
             <Route path="/equipos/:id" element={<EquipoDetalle />} />
             <Route path="/jugadores" element={<Jugadores />} />

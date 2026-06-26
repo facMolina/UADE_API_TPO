@@ -109,7 +109,6 @@ export function AdminPartidos() {
 
   // Resultado
   const [resultTarget, setResultTarget] = useState(null)
-  const [resultForm, setResultForm] = useState({ puntosLocal: '', puntosVisitante: '' })
   const [resultError, setResultError] = useState(null)
   const [savingResult, setSavingResult] = useState(false)
   const [plantelPartido, setPlantelPartido] = useState([])
@@ -226,10 +225,6 @@ export function AdminPartidos() {
 
   const openResultado = (partido) => {
     setResultTarget(partido)
-    setResultForm({
-      puntosLocal: partido.puntosLocal !== null ? String(partido.puntosLocal) : '',
-      puntosVisitante: partido.puntosVisitante !== null ? String(partido.puntosVisitante) : '',
-    })
     setResultError(null)
     setPlantelPartido([])
     setStatsForm({})
@@ -256,13 +251,21 @@ export function AdminPartidos() {
     setStatsForm(prev => ({ ...prev, [idJugador]: { ...prev[idJugador], [campo]: valor } }))
   }
 
+  // El puntaje de cada equipo es la suma de los puntos de sus jugadores en el plantel.
+  const sumaPuntosEquipo = (idEquipo) => plantelPartido
+    .filter(entry => entry.idEquipo === idEquipo)
+    .reduce((acc, entry) => acc + (Number(statsForm[entry.idJugador]?.puntos) || 0), 0)
+
   const handleSubmitResultado = async (e) => {
     e.preventDefault()
-    const pl = Number(resultForm.puntosLocal)
-    const pv = Number(resultForm.puntosVisitante)
-    if (resultForm.puntosLocal === '' || resultForm.puntosVisitante === '' ||
-        !Number.isInteger(pl) || !Number.isInteger(pv) || pl < 0 || pv < 0 || pl > 999 || pv > 999) {
-      setResultError('Ingresá puntajes válidos (enteros entre 0 y 999).')
+    const pl = sumaPuntosEquipo(resultTarget.idLocal)
+    const pv = sumaPuntosEquipo(resultTarget.idVisitante)
+    if (pl === 0 && pv === 0) {
+      setResultError('Cargá los puntos de los jugadores para calcular el resultado.')
+      return
+    }
+    if (pl > 999 || pv > 999) {
+      setResultError('El total de puntos de un equipo no puede superar 999.')
       return
     }
     setResultError(null)
@@ -273,7 +276,6 @@ export function AdminPartidos() {
       return row
     })
 
-    setResultError(null)
     setSavingResult(true)
     try {
       const actualizado = await cargarResultado(resultTarget.idPartido, pl, pv, estadisticas)
@@ -316,6 +318,9 @@ export function AdminPartidos() {
   const equiposParaSelect = editing && equiposLiga.length === 0 && loadingEquipos
     ? []
     : equiposLiga
+
+  const sumaLocal = resultTarget ? sumaPuntosEquipo(resultTarget.idLocal) : 0
+  const sumaVisitante = resultTarget ? sumaPuntosEquipo(resultTarget.idVisitante) : 0
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -625,51 +630,29 @@ export function AdminPartidos() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitResultado} className="space-y-5">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="puntosLocal" className="justify-center text-center w-full">
-                  {resultTarget?.equipoLocal?.nombre} <span className="text-muted-foreground">(Local)</span>
-                </Label>
-                <Input
-                  id="puntosLocal"
-                  type="number"
-                  min={0}
-                  max={999}
-                  inputMode="numeric"
-                  className="text-center text-2xl font-bold h-14 tabular-nums"
-                  value={resultForm.puntosLocal}
-                  onChange={e => setResultForm(f => ({ ...f, puntosLocal: e.target.value }))}
-                  autoFocus
-                  disabled={savingResult}
-                />
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-lg border bg-muted/20 py-4">
+              <div className="space-y-1 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {resultTarget?.equipoLocal?.nombre} <span className="text-xs">(Local)</span>
+                </p>
+                <p className="text-4xl font-black tabular-nums">{sumaLocal}</p>
               </div>
-              <span className="pb-4 text-muted-foreground text-sm font-medium">vs</span>
-              <div className="space-y-2">
-                <Label htmlFor="puntosVisitante" className="justify-center text-center w-full">
-                  {resultTarget?.equipoVisitante?.nombre} <span className="text-muted-foreground">(Visitante)</span>
-                </Label>
-                <Input
-                  id="puntosVisitante"
-                  type="number"
-                  min={0}
-                  max={999}
-                  inputMode="numeric"
-                  className="text-center text-2xl font-bold h-14 tabular-nums"
-                  value={resultForm.puntosVisitante}
-                  onChange={e => setResultForm(f => ({ ...f, puntosVisitante: e.target.value }))}
-                  disabled={savingResult}
-                />
+              <span className="text-muted-foreground text-sm font-medium">vs</span>
+              <div className="space-y-1 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {resultTarget?.equipoVisitante?.nombre} <span className="text-xs">(Visitante)</span>
+                </p>
+                <p className="text-4xl font-black tabular-nums">{sumaVisitante}</p>
               </div>
             </div>
 
             <p className="text-xs text-muted-foreground">
-              {resultTarget?.puntosLocal !== null
-                ? 'Este partido ya tiene resultado: al guardar se revierten las estadísticas anteriores y se aplican las nuevas.'
-                : 'Al confirmar, se actualizan automáticamente las estadísticas de ambos equipos.'}
+              El resultado se calcula automáticamente sumando los puntos (PTS) de cada jugador.
+              {resultTarget?.puntosLocal !== null && ' Al guardar se reemplazan las estadísticas anteriores.'}
             </p>
 
             <div className="space-y-4">
-              <Label>Estadísticas por jugador (opcional)</Label>
+              <Label>Estadísticas por jugador</Label>
               {loadingPlantel ? (
                 <Skeleton className="h-32 w-full" />
               ) : plantelPartido.length === 0 ? (

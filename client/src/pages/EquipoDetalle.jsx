@@ -176,6 +176,7 @@ export function EquipoDetalle() {
                   const isLocal = match.condicion === 'Local'
                   const rival = isLocal ? match.equipoVisitante : match.equipoLocal
                   const mappedMatch = {
+                    idPartido: match.idPartido,
                     date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
@@ -213,6 +214,7 @@ export function EquipoDetalle() {
                   const tied = myScore === rivalScore;
 
                   const mappedMatch = {
+                    idPartido: match.idPartido,
                     date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
@@ -225,7 +227,7 @@ export function EquipoDetalle() {
                   return (
                     <div key={match.idPartido} className="relative">
                       {/* Badge de resultado */}
-                      <div className={`absolute -top-3 -right-3 z-20 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg ${won ? 'bg-emerald-500 text-white shadow-emerald-500/20' : tied ? 'bg-yellow-500 text-white shadow-yellow-500/20' : 'bg-[#3f3f46] text-white shadow-black/20'}`}>
+                      <div className={`absolute -top-3 -right-3 z-20 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg pointer-events-none ${won ? 'bg-emerald-500 text-white shadow-emerald-500/20' : tied ? 'bg-yellow-500 text-white shadow-yellow-500/20' : 'bg-[#3f3f46] text-white shadow-black/20'}`}>
                         {won ? 'Victoria' : tied ? 'Empate' : 'Derrota'}
                       </div>
                       <MatchCard {...mappedMatch} />
