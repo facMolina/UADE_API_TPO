@@ -417,6 +417,7 @@ const generarFixture = async (req, res) => {
 
   const idLiga = Number(req.params.id);
   let t;
+  let responseData;
 
   try {
     t = await sequelize.transaction();
@@ -425,14 +426,10 @@ const generarFixture = async (req, res) => {
     // race condition entre el check de estado y las escrituras posteriores.
     const liga = await Liga.findByPk(idLiga, { transaction: t });
     if (!liga) {
-      await t.rollback();
-      t = null;
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
 
     if (liga.estado === 'finalizada') {
-      await t.rollback();
-      t = null;
       return res.status(409).json({ error: 'No se puede generar fixture de una liga finalizada' });
     }
 
@@ -440,19 +437,15 @@ const generarFixture = async (req, res) => {
     const equiposParticipantes = participaciones.map((p) => p.idEquipo);
 
     if (equiposParticipantes.length < 2) {
-      await t.rollback();
-      t = null;
       return res.status(400).json({ error: 'Se necesitan al menos 2 equipos para generar un fixture' });
     }
 
     const partidosJugados = await Partido.count({
-      where: { idLiga, puntosLocal: { [Op.not]: null } },
+      where: { idLiga, [Op.or]: [{ puntosLocal: { [Op.not]: null } }, { puntosVisitante: { [Op.not]: null } }] },
       transaction: t,
     });
 
     if (partidosJugados > 0) {
-      await t.rollback();
-      t = null;
       return res.status(409).json({ error: 'No se puede regenerar el fixture porque ya existen partidos con resultados.' });
     }
 
@@ -471,7 +464,8 @@ const generarFixture = async (req, res) => {
     const mitad = rondaEquipos.length / 2;
     const nuevosPartidos = [];
 
-    const fechaDate = fechaInicio ? new Date(fechaInicio + 'T00:00:00') : new Date();
+    // 'T00:00:00Z' fuerza UTC para que la fecha no dependa del timezone del servidor
+    const fechaDate = fechaInicio ? new Date(fechaInicio + 'T00:00:00Z') : new Date();
     // hora viene como 'HH:MM'; el modelo Partido espera 'HH:MM:SS'
     const horaConSegundos = horaDefault.length === 5 ? `${horaDefault}:00` : horaDefault;
 
@@ -497,19 +491,22 @@ const generarFixture = async (req, res) => {
       rondaEquipos.splice(1, 0, rondaEquipos.pop());
 
       // Incrementar fecha por defecto
-      fechaDate.setDate(fechaDate.getDate() + diasEntreFechas);
+      fechaDate.setUTCDate(fechaDate.getUTCDate() + diasEntreFechas);
     }
 
     await Partido.bulkCreate(nuevosPartidos, { transaction: t });
     await t.commit();
     t = null;
 
-    res.status(201).json({ message: 'Fixture generado correctamente', partidosGenerados: nuevosPartidos.length });
+    responseData = { message: 'Fixture generado correctamente', partidosGenerados: nuevosPartidos.length };
   } catch (error) {
-    if (t) await t.rollback();
     console.error('Error al generar fixture:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
+  } finally {
+    if (t) await t.rollback();
   }
+
+  if (responseData) res.status(201).json(responseData);
 };
 
 module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar, generarFixture };
