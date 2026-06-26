@@ -17,6 +17,9 @@ import { AdminLigaDetalle } from '@/pages/admin/LigaDetalle'
 import { AdminEquipos } from '@/pages/admin/Equipos'
 import { AdminJugadores } from '@/pages/admin/Jugadores'
 import { AdminPartidos } from '@/pages/admin/Partidos'
+import { AdminTemporadas } from '@/pages/admin/Temporadas'
+import { AdminCategorias } from '@/pages/admin/Categorias'
+import { AdminEstadios } from '@/pages/admin/Estadios'
 
 function PublicLayout() {
   return (
@@ -60,6 +63,9 @@ export default function App() {
             <Route path="equipos" element={<AdminEquipos />} />
             <Route path="jugadores" element={<AdminJugadores />} />
             <Route path="partidos" element={<AdminPartidos />} />
+            <Route path="temporadas" element={<AdminTemporadas />} />
+            <Route path="categorias" element={<AdminCategorias />} />
+            <Route path="estadios" element={<AdminEstadios />} />
           </Route>
         </Routes>
       </>
