@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, ChevronDown, Search } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Calendar, ChevronDown, Search } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -12,6 +12,7 @@ import {
   desinscribirEquipo,
   agregarAlPlantel,
   quitarDelPlantel,
+  generarFixture,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -74,6 +75,34 @@ export function AdminLigaDetalle() {
   const [agregando, setAgregando] = useState(false)
   const [toRemove, setToRemove] = useState(null)
   const [removing, setRemoving] = useState(false)
+
+  const [generandoFixture, setGenerandoFixture] = useState(false)
+  const [confirmGenerarFixture, setConfirmGenerarFixture] = useState(false)
+
+  const openGenerarFixture = () => {
+    if (participaciones.length < 2) {
+      toast.error('Se necesitan al menos 2 equipos para generar un fixture.')
+      return
+    }
+    setConfirmGenerarFixture(true)
+  }
+
+  const handleGenerarFixture = async () => {
+    setConfirmGenerarFixture(false)
+    setGenerandoFixture(true)
+    try {
+      const res = await generarFixture(idLiga)
+      toast.success(res.message || 'Fixture generado correctamente.', {
+        description: res.partidosGenerados ? `Se crearon ${res.partidosGenerados} partidos.` : undefined,
+      })
+      // Refrescar la vista: los partidos nuevos aparecen sin tener que recargar la página
+      load()
+    } catch (err) {
+      toast.error(err.message || 'Error al generar fixture.')
+    } finally {
+      setGenerandoFixture(false)
+    }
+  }
 
   // Combobox jugador
   const [jugadorQuery, setJugadorQuery] = useState('')
@@ -277,9 +306,15 @@ export function AdminLigaDetalle() {
             <Skeleton className="h-4 w-48" />
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full">
             <h1 className="text-3xl font-bold tracking-tight">{liga.nombre}</h1>
             <EstadoLigaBadge estado={liga.estado} />
+            {esActiva && (
+              <Button onClick={openGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="ml-auto" variant="outline">
+                {generandoFixture ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Calendar className="mr-2 size-4" />}
+                Generar Fixture
+              </Button>
+            )}
           </div>
         )}
         {!loading && (
@@ -642,6 +677,28 @@ export function AdminLigaDetalle() {
             >
               {removing && <Loader2 className="animate-spin" />}
               Quitar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmación generar fixture */}
+      <AlertDialog open={confirmGenerarFixture} onOpenChange={setConfirmGenerarFixture}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Generar fixture para la liga?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se generarán todos los partidos de la fase regular. Si ya había partidos programados y sin jugar, se sobrescribirán.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={generandoFixture}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleGenerarFixture() }}
+              disabled={generandoFixture}
+            >
+              {generandoFixture && <Loader2 className='animate-spin mr-2 size-4' />}
+              Generar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
