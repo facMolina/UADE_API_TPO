@@ -2,7 +2,7 @@
 
 **Rama de Feature**: `spec/issue-22`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Asignar jugadores requiere buscar en un `<Select>` nativo que muestra todos los jugadores de la base de datos sin capacidad de búsqueda por texto. Impacto: Insostenible a medida que crece el padrón de jugadores."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*

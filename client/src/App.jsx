@@ -6,6 +6,8 @@ import { Clasificacion } from '@/pages/Clasificacion'
 import { Partidos } from '@/pages/Partidos'
 import { Equipos } from '@/pages/Equipos'
 import { EquipoDetalle } from '@/pages/EquipoDetalle'
+import { Jugadores } from '@/pages/Jugadores'
+import { JugadorDetalle } from '@/pages/JugadorDetalle'
 import { Login } from '@/pages/Login'
 import { AuthProvider } from '@/lib/auth'
 import { Toaster } from '@/components/ui/sonner'
@@ -42,6 +44,8 @@ export default function App() {
             <Route path="/partidos" element={<Partidos />} />
             <Route path="/equipos" element={<Equipos />} />
             <Route path="/equipos/:id" element={<EquipoDetalle />} />
+            <Route path="/jugadores" element={<Jugadores />} />
+            <Route path="/jugadores/:id" element={<JugadorDetalle />} />
           </Route>
 
           <Route path="/login" element={<Login />} />
