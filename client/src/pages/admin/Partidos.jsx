@@ -78,13 +78,12 @@ const INLINE_INPUT_BASE = 'w-12 text-center tabular-nums font-bold text-sm bg-su
 const INLINE_INPUT_VALID = INLINE_INPUT_BASE + ' border border-border focus:border-primary'
 const INLINE_INPUT_INVALID = INLINE_INPUT_BASE + ' border border-destructive focus:border-destructive focus:ring-destructive'
 
-// Valida un puntaje inline: vacío o fuera de [0, 999] devuelve false.
+// Valida un puntaje inline: vacío (incluye solo espacios) o fuera de [0, 999] devuelve false.
 const isValidInlinePts = (v) => {
-  if (v === '') return false
+  if (v.trim() === '') return false
   const n = Number(v)
   return Number.isInteger(n) && n >= 0 && n <= 999
 }
-
 export function AdminPartidos() {
   useDocumentTitle('Partidos | Admin')
   const [partidos, setPartidos] = useState([])
@@ -278,10 +277,11 @@ export function AdminPartidos() {
     }
   }
 
-  const startInlineEdit = (partido) => {
+  const startInlineEdit = (partido, { skipWarning = false } = {}) => {
     // Si había una edición activa en otro partido con cambios sin guardar,
     // avisamos para que el usuario sepa que pierde lo que estaba escribiendo.
-    if (editingId && editingId !== partido.idPartido) {
+    // skipWarning=true cuando lo llama commitInlineEdit tras guardar con éxito.
+    if (!skipWarning && editingId && editingId !== partido.idPartido) {
       const current = partidos.find(p => p.idPartido === editingId)
       const originalLocal = current?.puntosLocal !== null ? String(current.puntosLocal) : ''
       const originalVisitante = current?.puntosVisitante !== null ? String(current.puntosVisitante) : ''
@@ -311,13 +311,10 @@ export function AdminPartidos() {
   }
 
   const commitInlineEdit = async (partido, nextPartido = null) => {
+    if (savingInline) return
     const pl = Number(inlineVals.ptsLocal)
     const pv = Number(inlineVals.ptsVisitante)
-    if (
-      inlineVals.ptsLocal === '' || inlineVals.ptsVisitante === '' ||
-      !Number.isInteger(pl) || !Number.isInteger(pv) ||
-      pl < 0 || pv < 0 || pl > 999 || pv > 999
-    ) {
+    if (!isValidInlinePts(inlineVals.ptsLocal) || !isValidInlinePts(inlineVals.ptsVisitante)) {
       toast.error('Puntajes inválidos', { description: 'Ingresá enteros entre 0 y 999.' })
       return
     }
@@ -331,7 +328,7 @@ export function AdminPartidos() {
         description: `${partido.equipoLocal?.nombre} ${pl} – ${pv} ${partido.equipoVisitante?.nombre}`,
       })
       if (nextPartido) {
-        startInlineEdit(nextPartido)
+        startInlineEdit(nextPartido, { skipWarning: true })
       } else {
         setEditingId(null)
       }
@@ -486,9 +483,9 @@ export function AdminPartidos() {
                               onChange={e => setInlineVals(v => ({ ...v, ptsLocal: e.target.value }))}
                               onKeyDown={e => handleInlineKeyDown(e, partido, 'local')}
                               disabled={isSaving}
-                              className={isValidInlinePts(inlineVals.ptsLocal) ? INLINE_INPUT_VALID : INLINE_INPUT_INVALID}
+                              className={inlineVals.ptsLocal !== '' && !isValidInlinePts(inlineVals.ptsLocal) ? INLINE_INPUT_INVALID : INLINE_INPUT_VALID}
                               aria-label={`Puntos ${partido.equipoLocal?.nombre}`}
-                              aria-invalid={!isValidInlinePts(inlineVals.ptsLocal)}
+                              aria-invalid={inlineVals.ptsLocal !== '' && !isValidInlinePts(inlineVals.ptsLocal)}
                             />
                             {isSaving
                               ? <Loader2 className="size-3 animate-spin text-muted-foreground shrink-0" />
@@ -503,9 +500,9 @@ export function AdminPartidos() {
                               onChange={e => setInlineVals(v => ({ ...v, ptsVisitante: e.target.value }))}
                               onKeyDown={e => handleInlineKeyDown(e, partido, 'visitante')}
                               disabled={isSaving}
-                              className={isValidInlinePts(inlineVals.ptsVisitante) ? INLINE_INPUT_VALID : INLINE_INPUT_INVALID}
+                              className={inlineVals.ptsVisitante !== '' && !isValidInlinePts(inlineVals.ptsVisitante) ? INLINE_INPUT_INVALID : INLINE_INPUT_VALID}
                               aria-label={`Puntos ${partido.equipoVisitante?.nombre}`}
-                              aria-invalid={!isValidInlinePts(inlineVals.ptsVisitante)}
+                              aria-invalid={inlineVals.ptsVisitante !== '' && !isValidInlinePts(inlineVals.ptsVisitante)}
                             />
                           </div>
                         ) : jugado ? (
