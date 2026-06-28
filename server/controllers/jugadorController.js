@@ -31,7 +31,7 @@ const includePlantel = (ligaWhere) => ({
       attributes: ['idLiga', 'nombre', 'estado'],
       where: ligaWhere,
       include: [
-        { model: Temporada, attributes: ['idTemporada', 'nombre'] },
+        { model: Temporada, attributes: ['idTemporada', 'nombre', 'anio'] },
         { model: Categoria, as: 'Categoria', attributes: ['idCategoria', 'nombre'] },
       ],
     },
@@ -51,7 +51,22 @@ const calcularEdad = (fechaNacimiento) => {
   return edad;
 };
 
-const conEdad = (jugador) => ({ ...jugador.toJSON(), edad: calcularEdad(jugador.fechaNacimiento) });
+// Historial del jugador (Plantels) ordenado del más reciente al más viejo:
+// liga activa primero, luego por año de la temporada DESC (desempate por nombre).
+const ordenarPlantels = (plantels = []) => [...plantels].sort((a, b) => {
+  const aActiva = a.Liga?.estado === 'activa' ? 1 : 0;
+  const bActiva = b.Liga?.estado === 'activa' ? 1 : 0;
+  if (aActiva !== bActiva) return bActiva - aActiva;
+  const aAnio = a.Liga?.Temporada?.anio ?? -Infinity;
+  const bAnio = b.Liga?.Temporada?.anio ?? -Infinity;
+  if (aAnio !== bAnio) return bAnio - aAnio;
+  return (a.Liga?.Temporada?.nombre || '').localeCompare(b.Liga?.Temporada?.nombre || '');
+});
+
+const conEdad = (jugador) => {
+  const json = jugador.toJSON();
+  return { ...json, Plantels: ordenarPlantels(json.Plantels), edad: calcularEdad(json.fechaNacimiento) };
+};
 
 const getAll = async (req, res) => {
   let ligaWhere;
