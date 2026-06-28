@@ -279,6 +279,7 @@ export async function getPartidos(filters = {}) {
   if (filters.estado) queryParams.append('estado', filters.estado)
   if (filters.desde) queryParams.append('desde', filters.desde)
   if (filters.hasta) queryParams.append('hasta', filters.hasta)
+  if (filters.idLiga) queryParams.append('idLiga', filters.idLiga)
 
   const query = queryParams.toString()
   const url = query ? `/partidos?${query}` : '/partidos'

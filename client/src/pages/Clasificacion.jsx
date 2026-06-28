@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getClasificacion, getRankings, getLigas, getTemporadas, getCategorias, getLigaActiva } from '@/lib/api'
+import { getClasificacion, getRankings, getLigas, getTemporadas, getCategorias, getLigaActiva, getPartidos } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Link } from 'react-router-dom'
@@ -22,6 +22,54 @@ function RankingRow({ jugador, posicion }) {
       </Link>
       <span className="text-sm font-black text-[#ffb599] tabular-nums shrink-0">{jugador.valor}</span>
     </li>
+  )
+}
+
+const FASE_PLAYOFF_ORDEN = ['cuartos', 'semifinal', 'final']
+const FASE_PLAYOFF_LABEL = { cuartos: 'Cuartos de final', semifinal: 'Semifinal', final: 'Final' }
+
+function PlayoffMatch({ partido }) {
+  const jugado = partido.puntosLocal !== null
+  const ganoLocal = jugado && partido.puntosLocal > partido.puntosVisitante
+  const ganoVisitante = jugado && partido.puntosVisitante > partido.puntosLocal
+  return (
+    <div className="bg-[#18181b] border border-[#27272a] rounded-xl px-4 py-3 space-y-2 min-w-[220px]">
+      <div className={`flex items-center justify-between gap-3 ${ganoLocal ? 'text-[#ffb599] font-bold' : 'text-[#fafafa]'}`}>
+        <Link to={`/equipos/${partido.equipoLocal.idEquipo}`} className="truncate hover:underline">{partido.equipoLocal.nombre}</Link>
+        <span className="tabular-nums shrink-0">{jugado ? partido.puntosLocal : '-'}</span>
+      </div>
+      <div className={`flex items-center justify-between gap-3 ${ganoVisitante ? 'text-[#ffb599] font-bold' : 'text-[#fafafa]'}`}>
+        <Link to={`/equipos/${partido.equipoVisitante.idEquipo}`} className="truncate hover:underline">{partido.equipoVisitante.nombre}</Link>
+        <span className="tabular-nums shrink-0">{jugado ? partido.puntosVisitante : '-'}</span>
+      </div>
+    </div>
+  )
+}
+
+function PlayoffBracket({ partidos }) {
+  const rondas = FASE_PLAYOFF_ORDEN
+    .map(fase => ({
+      fase,
+      partidos: partidos.filter(p => p.fase === fase).sort((a, b) => (a.ordenLlave ?? 0) - (b.ordenLlave ?? 0)),
+    }))
+    .filter(r => r.partidos.length > 0)
+
+  if (rondas.length === 0) return null
+
+  return (
+    <div className="mt-12">
+      <h2 className="text-2xl font-bold text-[#fafafa] mb-6">Playoffs</h2>
+      <div className="flex flex-wrap gap-8">
+        {rondas.map(({ fase, partidos: partidosFase }) => (
+          <div key={fase} className="space-y-3">
+            <h3 className="text-sm font-bold text-[#a1a1aa] uppercase tracking-wider">{FASE_PLAYOFF_LABEL[fase]}</h3>
+            <div className="space-y-3">
+              {partidosFase.map(p => <PlayoffMatch key={p.idPartido} partido={p} />)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -69,6 +117,7 @@ export function Clasificacion() {
   const [categoriaSel, setCategoriaSel] = useState('')
   const [teams, setTeams] = useState([])
   const [rankings, setRankings] = useState(null)
+  const [playoffMatches, setPlayoffMatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [initing, setIniting] = useState(true)
@@ -100,11 +149,16 @@ export function Clasificacion() {
   // Al cambiar la liga elegida, traer tabla + rankings.
   useEffect(() => {
     if (initing) return
-    if (!ligaSel) { setTeams([]); setRankings(null); setLoading(false); return }
+    if (!ligaSel) { setTeams([]); setRankings(null); setPlayoffMatches([]); setLoading(false); return }
     setLoading(true)
     setError(null)
-    Promise.all([getClasificacion(ligaSel.idLiga), getRankings(ligaSel.idLiga)])
-      .then(([clas, rank]) => { setTeams(clas.tabla); setRankings(rank.rankings); setLoading(false) })
+    Promise.all([getClasificacion(ligaSel.idLiga), getRankings(ligaSel.idLiga), getPartidos({ idLiga: ligaSel.idLiga })])
+      .then(([clas, rank, partidos]) => {
+        setTeams(clas.tabla)
+        setRankings(rank.rankings)
+        setPlayoffMatches(partidos.filter(p => p.fase !== 'liga'))
+        setLoading(false)
+      })
       .catch(err => { setError(err.message); setLoading(false) })
   }, [ligaSel?.idLiga, initing])
 
@@ -231,6 +285,8 @@ export function Clasificacion() {
               </tbody>
             </table>
           </div>
+
+          {!loading && <PlayoffBracket partidos={playoffMatches} />}
 
           {/* Rankings de jugadores */}
           <div className="mt-12">

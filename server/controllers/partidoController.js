@@ -7,6 +7,7 @@ const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),
   desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'desde debe tener formato YYYY-MM-DD' }).optional(),
   hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'hasta debe tener formato YYYY-MM-DD' }).optional(),
+  idLiga: z.string().regex(/^\d+$/, { message: 'idLiga debe ser un entero positivo' }).optional(),
 }).strict();
 
 const partidoCreateSchema = z.object({
@@ -112,8 +113,9 @@ const getAll = async (req, res) => {
     return res.status(400).json({ errors: validation.error.errors });
   }
 
-  const { estado, desde, hasta } = validation.data;
+  const { estado, desde, hasta, idLiga } = validation.data;
   const where = {};
+  if (idLiga) where.idLiga = Number(idLiga);
   if (estado === 'pendiente') where.puntosLocal = { [Op.is]: null };
   if (estado === 'jugado') where.puntosLocal = { [Op.not]: null };
   if (desde || hasta) {

@@ -189,10 +189,91 @@ function repartirPuntos(jugadores, totalPuntos) {
   }));
 }
 
+const FASE_SIGUIENTE_PLAYOFF = { cuartos: 'semifinal', semifinal: 'final' };
+
+// Bracket adaptativo (mismo criterio que ligaController.armarBracketInicial):
+// >=8 cuartos, >=4 semifinal, >=2 final, sembrado por la tabla de la fase de liga.
+function armarBracketInicial(seeds) {
+  const s = (i) => seeds[i - 1];
+  if (seeds.length >= 8) {
+    return { fase: 'cuartos', llaves: [
+      { ordenLlave: 1, local: s(1), visitante: s(8) },
+      { ordenLlave: 2, local: s(4), visitante: s(5) },
+      { ordenLlave: 3, local: s(2), visitante: s(7) },
+      { ordenLlave: 4, local: s(3), visitante: s(6) },
+    ] };
+  }
+  if (seeds.length >= 4) {
+    return { fase: 'semifinal', llaves: [
+      { ordenLlave: 1, local: s(1), visitante: s(4) },
+      { ordenLlave: 2, local: s(2), visitante: s(3) },
+    ] };
+  }
+  if (seeds.length >= 2) {
+    return { fase: 'final', llaves: [{ ordenLlave: 1, local: s(1), visitante: s(2) }] };
+  }
+  return null;
+}
+
+// Juega y persiste una ronda de playoff (no toca Participacion: los playoffs no
+// cuentan para la tabla, solo para las estadísticas individuales). Devuelve los
+// inscriptos ganadores en el orden de ordenLlave, para emparejar la ronda siguiente.
+async function jugarRondaPlayoff({ liga, idEstadio, fecha, fase, llaves, porEquipo }) {
+  const ganadores = [];
+  for (const ll of llaves) {
+    const local = porEquipo.get(ll.local);
+    const visitante = porEquipo.get(ll.visitante);
+    let puntosLocal = 65 + ((ll.ordenLlave * 6 + 7) % 20);
+    const puntosVisitante = 60 + ((ll.ordenLlave * 4 + 3) % 20);
+    if (puntosLocal === puntosVisitante) puntosLocal += 1; // en playoff no hay empate
+
+    const partido = await Partido.create({
+      idLiga: liga.idLiga, fecha, hora: '20:00:00', idEstadio,
+      idLocal: local.equipo.idEquipo, idVisitante: visitante.equipo.idEquipo,
+      puntosLocal, puntosVisitante, fase, ordenLlave: ll.ordenLlave,
+    });
+    await EstadisticaJugadorPartido.bulkCreate([
+      ...repartirPuntos(local.titulares, puntosLocal),
+      ...repartirPuntos(visitante.titulares, puntosVisitante),
+    ].map((stat) => ({ idPartido: partido.idPartido, ...stat })));
+
+    ganadores[ll.ordenLlave - 1] = puntosLocal > puntosVisitante ? local : visitante;
+  }
+  return ganadores;
+}
+
+// Genera y resuelve el bracket completo de playoffs de una liga histórica,
+// sembrado por la tabla de la fase de liga ya jugada, hasta tener campeón.
+async function crearPlayoffsHistoricos({ liga, inscriptos, idEstadio, fechaInicio }) {
+  const porEquipo = new Map(inscriptos.map((i) => [i.equipo.idEquipo, i]));
+  const seeds = [...inscriptos].sort((a, b) =>
+    b.part.puntosTotales - a.part.puntosTotales ||
+    b.part.diferenciaPuntos - a.part.diferenciaPuntos ||
+    b.part.puntosFavor - a.part.puntosFavor,
+  ).map((i) => i.equipo.idEquipo);
+
+  let bracket = armarBracketInicial(seeds);
+  let fecha = fechaInicio;
+  let ganadores;
+  while (bracket) {
+    ganadores = await jugarRondaPlayoff({ liga, idEstadio, fecha, fase: bracket.fase, llaves: bracket.llaves, porEquipo });
+    fecha = new Date(new Date(fecha).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const siguienteFase = FASE_SIGUIENTE_PLAYOFF[bracket.fase];
+    if (!siguienteFase) break;
+    const llaves = [];
+    for (let i = 0; i < ganadores.length; i += 2) {
+      llaves.push({ ordenLlave: i / 2 + 1, local: ganadores[i].equipo.idEquipo, visitante: ganadores[i + 1].equipo.idEquipo });
+    }
+    bracket = { fase: siguienteFase, llaves };
+  }
+  return ganadores[0];
+}
+
 // Crea una liga ya finalizada con partidos, resultados, estadísticas por jugador
-// y campeón. Reutiliza los mismos Equipo/Jugador ya creados para la liga vigente
-// (con una Liga/categoria/temporada distinta), de modo que un jugador termine
-// jugando categorías distintas en temporadas distintas — visible en su historial.
+// y campeón (playoffs incluidos). Reutiliza los mismos Equipo/Jugador ya creados
+// para la liga vigente (con una Liga/categoria/temporada distinta), de modo que
+// un jugador termine jugando categorías distintas en temporadas distintas —
+// visible en su historial.
 async function crearLigaHistorica({ nombre, idTemporada, idCategoria, equipos, idEstadio, anio }) {
   const liga = await Liga.create({
     nombre, idTemporada, idCategoria, descripcion: null, estado: 'activa',
@@ -238,17 +319,18 @@ async function crearLigaHistorica({ nombre, idTemporada, idCategoria, equipos, i
     }
   }
 
-  const campeon = [...inscriptos].sort((a, b) =>
-    b.part.puntosTotales - a.part.puntosTotales || b.part.diferenciaPuntos - a.part.diferenciaPuntos)[0];
+  const campeonInscripto = await crearPlayoffsHistoricos({
+    liga, inscriptos, idEstadio, fechaInicio: fecha.toISOString().slice(0, 10),
+  });
 
   await liga.update({ estado: 'finalizada' });
 
   const idsTodos = inscriptos.flatMap(({ titulares }) => titulares.map((j) => j.idJugador));
-  const idsGanadores = campeon.titulares.map((j) => j.idJugador);
+  const idsGanadores = campeonInscripto.titulares.map((j) => j.idJugador);
   await Jugador.increment({ torneosJugados: 1 }, { where: { idJugador: idsTodos } });
   await Jugador.increment({ torneosGanados: 1 }, { where: { idJugador: idsGanadores } });
 
-  console.log(`Liga histórica finalizada: ${liga.nombre} (campeón: ${campeon.equipo.nombre})`);
+  console.log(`Liga histórica finalizada: ${liga.nombre} (campeón: ${campeonInscripto.equipo.nombre})`);
   return liga;
 }
 
