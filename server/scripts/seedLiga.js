@@ -478,13 +478,11 @@ async function seed() {
     // Reutiliza los mismos equipos/jugadores de arriba bajo otra Liga (categoría y
     // temporada distintas), para que el historial de un jugador muestre que jugó
     // categorías distintas en temporadas distintas.
-    const [hRojos, tAzules, aDoradas, lPlateados, cNegros, pVerdes, rGrises, bBlancos, sDoradas, tortugas] = equiposCreados;
-
     await crearLigaHistorica({
       nombre: 'Liga U17 2024',
       idTemporada: temporada2024.idTemporada,
       idCategoria: categoriaU17.idCategoria,
-      equipos: [hRojos, tAzules, aDoradas, lPlateados],
+      equipos: equiposCreados,
       idEstadio: estadios[0].idEstadio,
       anio: 2024,
     });
@@ -493,7 +491,7 @@ async function seed() {
       nombre: 'Liga Mayores 2024',
       idTemporada: temporada2024.idTemporada,
       idCategoria: categoriaMayores.idCategoria,
-      equipos: [cNegros, pVerdes, rGrises, bBlancos],
+      equipos: equiposCreados,
       idEstadio: estadios[1].idEstadio,
       anio: 2024,
     });
@@ -502,7 +500,7 @@ async function seed() {
       nombre: 'Liga U19 2025',
       idTemporada: temporada2025.idTemporada,
       idCategoria: categoriaU19.idCategoria,
-      equipos: [hRojos, tAzules, cNegros, pVerdes],
+      equipos: equiposCreados,
       idEstadio: estadios[2].idEstadio,
       anio: 2025,
     });
@@ -511,7 +509,7 @@ async function seed() {
       nombre: 'Liga Mayores 2025',
       idTemporada: temporada2025.idTemporada,
       idCategoria: categoriaMayores.idCategoria,
-      equipos: [aDoradas, lPlateados, sDoradas, tortugas],
+      equipos: equiposCreados,
       idEstadio: estadios[3].idEstadio,
       anio: 2025,
     });
