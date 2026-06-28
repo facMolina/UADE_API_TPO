@@ -313,9 +313,10 @@ async function seed() {
 
     const [temporada] = await Temporada.findOrCreate({
       where: { nombre: process.env.LIGA_TEMPORADA || '1C 2026' },
+      defaults: { anio: 2026 },
     });
-    const [temporada2024] = await Temporada.findOrCreate({ where: { nombre: '2024' } });
-    const [temporada2025] = await Temporada.findOrCreate({ where: { nombre: '2025' } });
+    const [temporada2024] = await Temporada.findOrCreate({ where: { nombre: '2024' }, defaults: { anio: 2024 } });
+    const [temporada2025] = await Temporada.findOrCreate({ where: { nombre: '2025' }, defaults: { anio: 2025 } });
 
     const [categoriaU19] = await Categoria.findOrCreate({ where: { nombre: 'U19' } });
     const [categoriaU17] = await Categoria.findOrCreate({ where: { nombre: 'U17' } });
