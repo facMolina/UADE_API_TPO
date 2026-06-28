@@ -55,6 +55,18 @@ const Partido = sequelize.define('Partido', {
       key: 'idEquipo',
     },
   },
+  // Fase del torneo: 'liga' (fase regular todos contra todos) o playoff.
+  fase: {
+    type: DataTypes.ENUM('liga', 'cuartos', 'semifinal', 'final'),
+    allowNull: false,
+    defaultValue: 'liga',
+  },
+  // Posición en la llave de playoff: ordena los partidos de una ronda para
+  // emparejar correctamente los ganadores en la ronda siguiente. null en fase de liga.
+  ordenLlave: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
 }, {
   tableName: 'partidos',
   timestamps: true,

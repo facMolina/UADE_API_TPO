@@ -24,6 +24,10 @@ router.post('/:id/plantel', validateId, authenticateJWT, plantelController.agreg
 router.put('/:id/plantel/:idJugador', validateId, authenticateJWT, plantelController.actualizar);
 router.delete('/:id/plantel/:idJugador', validateId, authenticateJWT, plantelController.quitar);
 
+// Fixture (fase de liga) / Playoffs
+router.post('/:id/fixture', validateId, authenticateJWT, ligaController.generarFaseLiga);
+router.post('/:id/playoffs', validateId, authenticateJWT, ligaController.generarPlayoffs);
+
 // Clonar / Finalizar
 router.post('/:id/clonar', validateId, authenticateJWT, ligaController.clonar);
 router.post('/:id/finalizar', validateId, authenticateJWT, ligaController.finalizar);

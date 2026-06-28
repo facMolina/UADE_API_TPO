@@ -145,6 +145,14 @@ export async function finalizarLiga(id) {
   return fetchProtected(`/ligas/${id}/finalizar`, { method: 'POST' })
 }
 
+export async function generarFaseLiga(id, data) {
+  return fetchProtected(`/ligas/${id}/fixture`, { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function generarPlayoffs(id, data) {
+  return fetchProtected(`/ligas/${id}/playoffs`, { method: 'POST', body: JSON.stringify(data) })
+}
+
 export async function getLigaActiva() {
   try {
     return await fetchPublic('/ligas/activa')

@@ -21,9 +21,12 @@ function TeamBadge({ initials, name, accent = false, score = null }) {
   )
 }
 
-export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore, awayScore, isFinished, idPartido }) {
+const FASE_LABEL = { cuartos: 'Cuartos', semifinal: 'Semifinal', final: 'Final' }
+
+export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore, awayScore, isFinished, idPartido, fase }) {
   const wonLocal = isFinished && homeScore > awayScore;
   const wonVisitor = isFinished && awayScore > homeScore;
+  const faseLabel = FASE_LABEL[fase];
 
   const card = (
     <div className="bg-[#18181b] border border-[#27272a] flex flex-col gap-5 p-6 rounded-[16px] relative shadow-lg hover:shadow-xl hover:border-[#3f3f46] hover:-translate-y-1 transition-all duration-300 group overflow-hidden h-full">
@@ -38,12 +41,19 @@ export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore
             {date}
           </span>
         </div>
-        <span
-          className="font-medium text-[#71717a] text-xs px-2 py-1 bg-[#27272a]/40 rounded-md"
-          style={{ fontFamily: "'JetBrains Mono', monospace" }}
-        >
-          {time}
-        </span>
+        <div className="flex items-center gap-2">
+          {faseLabel && (
+            <span className="font-bold text-[#ffb599] text-[10px] uppercase tracking-wider px-2 py-1 bg-[#ffb599]/10 border border-[#ffb599]/20 rounded-md">
+              {faseLabel}
+            </span>
+          )}
+          <span
+            className="font-medium text-[#71717a] text-xs px-2 py-1 bg-[#27272a]/40 rounded-md"
+            style={{ fontFamily: "'JetBrains Mono', monospace" }}
+          >
+            {time}
+          </span>
+        </div>
       </div>
 
       {/* Teams */}
