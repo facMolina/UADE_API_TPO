@@ -12,6 +12,12 @@ const Temporada = sequelize.define('Temporada', {
     allowNull: false,
     unique: true,
   },
+  // Año de la temporada: clave numérica confiable para ordenar cronológicamente
+  // (el nombre es texto libre, p.ej. "1C 2026" / "2024").
+  anio: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
 }, {
   tableName: 'temporadas',
   timestamps: true,
