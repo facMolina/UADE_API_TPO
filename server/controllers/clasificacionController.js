@@ -1,5 +1,6 @@
 const { z } = require('zod');
-const { Participacion, Equipo, Liga } = require('../models');
+const { fn, col } = require('sequelize');
+const { Participacion, Equipo, Liga, EstadisticaJugadorPartido, Partido, Jugador } = require('../models');
 
 const querySchema = z.object({
   idLiga: z.string()
@@ -7,6 +8,9 @@ const querySchema = z.object({
     .transform(Number)
     .refine((n) => n > 0, { message: 'idLiga debe ser un entero positivo' }),
 }).strict();
+
+// Stats que se rankean (positivas). Top jugadores de la liga por cada una.
+const STATS_RANKING = ['puntos', 'rebotes', 'asistencias'];
 
 const getClasificacion = async (req, res) => {
   const validation = querySchema.safeParse(req.query);
@@ -56,4 +60,57 @@ const getClasificacion = async (req, res) => {
   }
 };
 
-module.exports = { getClasificacion };
+// GET /clasificacion/rankings?idLiga= — top jugadores de la liga por stat
+// (puntos, rebotes, asistencias). Agrega EstadisticaJugadorPartido por jugador
+// sobre los partidos de la liga (incluye fase de liga y playoffs).
+const getRankings = async (req, res) => {
+  const validation = querySchema.safeParse(req.query);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+
+  const { idLiga } = validation.data;
+
+  try {
+    const liga = await Liga.findByPk(idLiga, { attributes: ['idLiga', 'nombre', 'estado'] });
+    if (!liga) {
+      return res.status(404).json({ error: 'Liga no encontrada' });
+    }
+
+    const filas = await EstadisticaJugadorPartido.findAll({
+      attributes: [
+        'idJugador',
+        ...STATS_RANKING.map((s) => [fn('SUM', col(`EstadisticaJugadorPartido.${s}`)), s]),
+      ],
+      include: [
+        { model: Partido, attributes: [], where: { idLiga }, required: true },
+        { model: Jugador, attributes: ['nombre', 'apellido'], required: true },
+      ],
+      group: ['EstadisticaJugadorPartido.idJugador', 'Jugador.idJugador'],
+      raw: true,
+    });
+
+    const jugadores = filas.map((r) => ({
+      idJugador: r.idJugador,
+      nombre: r['Jugador.nombre'],
+      apellido: r['Jugador.apellido'],
+      ...Object.fromEntries(STATS_RANKING.map((s) => [s, Number(r[s]) || 0])),
+    }));
+
+    const rankings = {};
+    STATS_RANKING.forEach((s) => {
+      rankings[s] = [...jugadores]
+        .filter((j) => j[s] > 0)
+        .sort((a, b) => b[s] - a[s])
+        .slice(0, 50)
+        .map((j) => ({ idJugador: j.idJugador, nombre: j.nombre, apellido: j.apellido, valor: j[s] }));
+    });
+
+    res.json({ liga, rankings });
+  } catch (error) {
+    console.error('Error al obtener rankings:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { getClasificacion, getRankings };

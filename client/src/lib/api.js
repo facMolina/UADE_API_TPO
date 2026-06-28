@@ -206,6 +206,10 @@ export async function getClasificacion(idLiga) {
   return fetchPublic(`/clasificacion?idLiga=${idLiga}`)
 }
 
+export async function getRankings(idLiga) {
+  return fetchPublic(`/clasificacion/rankings?idLiga=${idLiga}`)
+}
+
 // --- Equipos ---
 
 export async function getEquipos() {
