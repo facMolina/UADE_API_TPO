@@ -77,9 +77,7 @@ tpo-liga-basquet/
 │   ├── scripts/               # Seeds de datos iniciales
 │   └── .env.example           # Plantilla de variables de entorno
 ├── postman/                   # Colección end-to-end (81 requests, 8 folders)
-├── client/                    # Scaffold Vite + React + Tailwind (sin implementar)
-├── documentacion-tecnica.md   # Documentación técnica del backend
-└── testplan.md                # Plan de pruebas de regresión
+└──  client/                    # Scaffold Vite + React + Tailwind (sin implementar)
 ```
 
 El backend sigue una arquitectura MVC estricta: `models/` define las entidades y relaciones, `controllers/` contiene la lógica de negocio y validación con Zod, `routes/` expone los endpoints. La autenticación se aplica como middleware en las rutas que lo requieren.
@@ -342,7 +340,36 @@ Postman es un cliente HTTP para probar APIs. La colección y el environment est�
 3. En el dropdown de environments (arriba a la derecha) → seleccionar `liga-basquet (local)`.
 4. La variable `token` se setea automáticamente al correr el request `[OK] POST /auth/login — admin (extrae token)` del folder `1. Auth`.
 
-Para correr toda la colección end-to-end: click derecho sobre la colección → **Run collection**. Detalles en [`postman/README.md`](./postman/README.md).
+Para correr toda la colección end-to-end: click derecho sobre la colección → **Run collection**. Todos los requests deben pasar (verde).
+
+### Por CLI con Newman
+
+Si preferís validar la colección sin abrir Postman (útil en CI o para evaluación rápida):
+
+```bash
+cd postman
+npx --yes newman@6 run liga-basquet.postman_collection.json -e liga-basquet.postman_environment.json
+```
+
+Exit code `0` = todos los assertions OK. La colección cubre **87 requests / 8 folders** sobre los 6 recursos de la API más smoke test, autenticación y clasificación.
+
+### Re-ejecución sobre la misma DB
+
+La colección deja datos en la DB (ligas, equipos, jugadores, partido con resultado). Los nombres incluyen `{{$timestamp}}` para evitar 409 de duplicado, así que se puede re-correr sin limpiar. Si querés ejecutarla sobre una base limpia:
+
+```bash
+mysql -u root -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
+cd server && npm run seed   # vuelve a crear admin + datos demo
+```
+
+### Si algún test falla
+
+| Síntoma | Diagnóstico |
+|---------|-------------|
+| `[OK] ...` con 4xx/5xx | Bug en el backend o el test asume una shape de response que cambió. Comparar con el response real (`curl ...` directo). |
+| `[FAIL 4xx] ...` con 200 | Regresión: el backend dejó de validar algo que antes validaba. |
+| 401 generalizado | El token expiró (12h) o el extract del login falló. Re-correr desde el folder `1. Auth`. |
+| 500 con "Unknown column" en logs | DB con schema viejo. `DROP DATABASE` y recrear, después `npm run seed` y reintentar. |
 
 ### Flujo básico de prueba
 
@@ -409,12 +436,6 @@ GET http://localhost:3000/api/clasificacion
 | Partido con resultado ya cargado (PUT/DELETE) | 400 | `{"error":"No se puede modificar/eliminar un partido con resultado cargado"}` |
 | Re-carga de resultado (POST resultado con resultado previo) | 200 | Stats anteriores revertidas y nuevas aplicadas atómicamente |
 | Local = Visitante en partido | 400 | `{"error":"Un equipo no puede jugar contra sí mismo"}` |
-
----
-
-## Plan de Pruebas
-
-El plan de pruebas completo (casos detallados, inputs/outputs, escenarios de seguridad y desempate) se encuentra en [`testplan.md`](./testplan.md).
 
 ---
 

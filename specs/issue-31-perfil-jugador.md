@@ -2,7 +2,7 @@
 
 **Rama de Feature**: `spec/issue-31`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "No hay un directorio de jugadores público ni perfil para ver el rendimiento individual (puntos históricos, promedio). Incluye sección de jugadores con filtros de estadísticas, tabla de máximos anotadores y equipos inscriptos."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*
