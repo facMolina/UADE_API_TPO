@@ -5,6 +5,9 @@ const Jugador = require('./Jugador');
 const Partido = require('./Partido');
 const Participacion = require('./Participacion');
 const Plantel = require('./Plantel');
+const Temporada = require('./Temporada');
+const Categoria = require('./Categoria');
+const Estadio = require('./Estadio');
 
 // ---------------------------------------------------------------------------
 // Relaciones
@@ -50,4 +53,7 @@ module.exports = {
   Partido,
   Participacion,
   Plantel,
+  Temporada,
+  Categoria,
+  Estadio,
 };

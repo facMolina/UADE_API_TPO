@@ -287,7 +287,60 @@ export async function cargarResultado(id, puntosLocal, puntosVisitante) {
   })
 }
 
+// --- Temporadas ---
+
+export async function getTemporadas() {
+  return fetchPublic('/temporadas')
+}
+
+export async function createTemporada(data) {
+  return fetchProtected('/temporadas', { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function updateTemporada(id, data) {
+  return fetchProtected(`/temporadas/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+}
+
+export async function deleteTemporada(id) {
+  return fetchProtected(`/temporadas/${id}`, { method: 'DELETE' })
+}
+
+// --- Categorías ---
+
+export async function getCategorias() {
+  return fetchPublic('/categorias')
+}
+
+export async function createCategoria(data) {
+  return fetchProtected('/categorias', { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function updateCategoria(id, data) {
+  return fetchProtected(`/categorias/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+}
+
+export async function deleteCategoria(id) {
+  return fetchProtected(`/categorias/${id}`, { method: 'DELETE' })
+}
+
+// --- Estadios ---
+
+export async function getEstadios() {
+  return fetchPublic('/estadios')
+}
+
+export async function createEstadio(data) {
+  return fetchProtected('/estadios', { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function updateEstadio(id, data) {
+  return fetchProtected(`/estadios/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+}
+
+export async function deleteEstadio(id) {
+  return fetchProtected(`/estadios/${id}`, { method: 'DELETE' })
+}
 
 export async function generarFixture(id) {
-  return fetchFromApi(`/ligas/${id}/fixture`, { method: 'POST' })
+  return fetchProtected(`/ligas/${id}/fixture`, { method: 'POST' })
 }

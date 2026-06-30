@@ -48,6 +48,9 @@ const equipoRoutes = require('./routes/equipo');
 const jugadorRoutes = require('./routes/jugador');
 const partidoRoutes = require('./routes/partido');
 const clasificacionRoutes = require('./routes/clasificacion');
+const temporadaRoutes = require('./routes/temporada');
+const categoriaRoutes = require('./routes/categoria');
+const estadioRoutes = require('./routes/estadio');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/ligas', ligaRoutes);
@@ -55,6 +58,9 @@ app.use('/api/equipos', equipoRoutes);
 app.use('/api/jugadores', jugadorRoutes);
 app.use('/api/partidos', partidoRoutes);
 app.use('/api/clasificacion', clasificacionRoutes);
+app.use('/api/temporadas', temporadaRoutes);
+app.use('/api/categorias', categoriaRoutes);
+app.use('/api/estadios', estadioRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -8,6 +8,9 @@ import {
   LogOut,
   ExternalLink,
   ChevronsUpDown,
+  CalendarRange,
+  Tags,
+  Building2,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import {
@@ -42,6 +45,9 @@ const NAV_ITEMS = [
   { label: 'Equipos', path: '/admin/equipos', icon: Users },
   { label: 'Jugadores', path: '/admin/jugadores', icon: User },
   { label: 'Partidos', path: '/admin/partidos', icon: CircleDot },
+  { label: 'Temporadas', path: '/admin/temporadas', icon: CalendarRange },
+  { label: 'Categorías', path: '/admin/categorias', icon: Tags },
+  { label: 'Estadios', path: '/admin/estadios', icon: Building2 },
 ]
 
 export function AdminLayout() {
