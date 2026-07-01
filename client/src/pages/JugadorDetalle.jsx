@@ -1,19 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { getJugadorById } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { useDocumentTitle } from '@/lib/utils'
-
-const STAT_COLUMNS = [
-  { key: 'puntos', label: 'PTS' },
-  { key: 'rebotes', label: 'REB' },
-  { key: 'asistencias', label: 'AST' },
-  { key: 'robos', label: 'ROB' },
-  { key: 'tapones', label: 'TAP' },
-  { key: 'perdidas', label: 'PER' },
-  { key: 'faltas', label: 'FAL' },
-]
+import { STAT_COLUMNS } from '@/lib/stats'
+import { StatLabel } from '@/components/StatLabel'
 
 export function JugadorDetalle() {
   const { id } = useParams()
@@ -24,7 +16,7 @@ export function JugadorDetalle() {
 
   useDocumentTitle(jugador ? `${jugador.nombre} ${jugador.apellido}` : 'Cargando Jugador')
 
-  const fetchJugador = () => {
+  const fetchJugador = useCallback(() => {
     setLoading(true)
     setError(null)
     const filters = temporadaFilter === 'total' ? {} : { idTemporada: temporadaFilter }
@@ -37,11 +29,11 @@ export function JugadorDetalle() {
         setError(err.message)
         setLoading(false)
       })
-  }
+  }, [id, temporadaFilter])
 
   useEffect(() => {
     fetchJugador()
-  }, [id, temporadaFilter])
+  }, [fetchJugador])
 
   if (error && !loading) {
     return (
@@ -186,7 +178,9 @@ export function JugadorDetalle() {
                   <tr className="border-b border-[#27272a]">
                     <th className="text-left font-semibold text-[#a1a1aa] px-4 py-3"></th>
                     {STAT_COLUMNS.map(c => (
-                      <th key={c.key} className="text-center font-semibold text-[#a1a1aa] px-2 py-3">{c.label}</th>
+                      <th key={c.key} className="text-center font-semibold text-[#a1a1aa] px-2 py-3">
+                        <StatLabel label={c.label} description={c.description} />
+                      </th>
                     ))}
                   </tr>
                 </thead>

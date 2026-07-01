@@ -12,6 +12,7 @@ import { JugadorDetalle } from '@/pages/JugadorDetalle'
 import { Login } from '@/pages/Login'
 import { AuthProvider } from '@/lib/auth'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { RequireAuth } from '@/components/admin/RequireAuth'
 import { AdminLayout } from '@/components/admin/AdminLayout'
 import { AdminDashboard } from '@/pages/admin/Dashboard'
@@ -39,7 +40,7 @@ function PublicLayout() {
 export default function App() {
   return (
     <AuthProvider>
-      <>
+      <TooltipProvider delayDuration={150}>
         <Toaster position="bottom-right" richColors closeButton />
         <Routes>
           <Route element={<PublicLayout />}>
@@ -74,7 +75,7 @@ export default function App() {
             <Route path="estadios" element={<AdminEstadios />} />
           </Route>
         </Routes>
-      </>
+      </TooltipProvider>
     </AuthProvider>
   )
 }
