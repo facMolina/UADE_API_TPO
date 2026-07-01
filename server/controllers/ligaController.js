@@ -1,7 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Liga, Participacion, Plantel, Equipo, Jugador, Partido, Temporada, Categoria } = require('../models');
+const { Liga, Participacion, Plantel, Equipo, Jugador, Partido, Temporada, Categoria, Estadio } = require('../models');
 
 const ligaCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
@@ -410,7 +410,12 @@ const finalizar = async (req, res) => {
       attributes: ['idLocal', 'idVisitante', 'puntosLocal', 'puntosVisitante'],
     });
 
-    const idGanador = determinarGanadorOlimpico(participaciones, partidos);
+    // Si la liga tiene playoffs, el campeón es el ganador de la final;
+    // si no, se usa el método olímpico sobre la fase de liga.
+    const final = await Partido.findOne({ where: { idLiga, fase: 'final' } });
+    const idGanador = final
+      ? (final.puntosLocal > final.puntosVisitante ? final.idLocal : final.idVisitante)
+      : determinarGanadorOlimpico(participaciones, partidos);
 
     const plantel = await Plantel.findAll({ where: { idLiga } });
 
@@ -451,6 +456,188 @@ const finalizar = async (req, res) => {
   }
 };
 
+// ---------------------------------------------------------------------------
+// Fase de liga (round-robin) y playoffs
+// ---------------------------------------------------------------------------
+
+const fixtureSchema = z.object({
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }),
+  hora: z.string().regex(/^\d{2}:\d{2}$/, { message: 'Formato de hora inválido (HH:MM)' }),
+  idEstadio: z.number().int().positive({ message: 'idEstadio debe ser un entero positivo' }),
+  diasEntreFechas: z.number().int().min(1).max(60).default(7),
+}).strict();
+
+const playoffsSchema = z.object({
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Formato de fecha inválido (YYYY-MM-DD)' }),
+  hora: z.string().regex(/^\d{2}:\d{2}$/, { message: 'Formato de hora inválido (HH:MM)' }),
+  idEstadio: z.number().int().positive({ message: 'idEstadio debe ser un entero positivo' }),
+}).strict();
+
+// Round-robin a una rueda (método del círculo) con balance local/visitante.
+// Devuelve un array de rondas; cada ronda es un array de { local, visitante } (idEquipo).
+const generarRoundRobin = (equipoIds) => {
+  const arr = [...equipoIds];
+  if (arr.length % 2 !== 0) arr.push(null); // bye para cantidad impar
+  const n = arr.length;
+  const rondas = [];
+  for (let r = 0; r < n - 1; r++) {
+    const ronda = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = arr[i];
+      const b = arr[n - 1 - i];
+      if (a !== null && b !== null) {
+        // alternar local/visitante por ronda para balancear mitad y mitad
+        ronda.push(r % 2 === 0 ? { local: a, visitante: b } : { local: b, visitante: a });
+      }
+    }
+    rondas.push(ronda);
+    arr.splice(1, 0, arr.pop()); // rotar dejando fijo arr[0]
+  }
+  return rondas;
+};
+
+const sumarDias = (fechaStr, dias) => {
+  const d = new Date(`${fechaStr}T00:00:00`);
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+
+// Sembrado por la tabla (mismo criterio que la clasificación).
+const ordenarPorTabla = (participaciones) => [...participaciones].sort((a, b) =>
+  b.puntosTotales - a.puntosTotales ||
+  b.diferenciaPuntos - a.diferenciaPuntos ||
+  b.puntosFavor - a.puntosFavor);
+
+// Empareja sembrados (idEquipo en orden 1..N) según la cantidad de clasificados.
+// Devuelve { fase, llaves: [{ ordenLlave, local, visitante }] } o null si no alcanza.
+const armarBracketInicial = (seeds) => {
+  const s = (i) => seeds[i - 1]; // 1-indexado
+  if (seeds.length >= 8) {
+    return { fase: 'cuartos', llaves: [
+      { ordenLlave: 1, local: s(1), visitante: s(8) },
+      { ordenLlave: 2, local: s(4), visitante: s(5) },
+      { ordenLlave: 3, local: s(2), visitante: s(7) },
+      { ordenLlave: 4, local: s(3), visitante: s(6) },
+    ] };
+  }
+  if (seeds.length >= 4) {
+    return { fase: 'semifinal', llaves: [
+      { ordenLlave: 1, local: s(1), visitante: s(4) },
+      { ordenLlave: 2, local: s(2), visitante: s(3) },
+    ] };
+  }
+  if (seeds.length >= 2) {
+    return { fase: 'final', llaves: [{ ordenLlave: 1, local: s(1), visitante: s(2) }] };
+  }
+  return null;
+};
+
+// POST /ligas/:id/fixture — genera la fase de liga (todos contra todos a una rueda).
+const generarFaseLiga = async (req, res) => {
+  const validation = fixtureSchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+  const { fecha, hora, idEstadio, diasEntreFechas } = validation.data;
+  const idLiga = Number(req.params.id);
+  let t;
+
+  try {
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) return res.status(404).json({ error: 'Liga no encontrada' });
+    if (liga.estado !== 'activa') return res.status(409).json({ error: 'La liga está finalizada' });
+
+    const estadio = await Estadio.findByPk(idEstadio);
+    if (!estadio) return res.status(400).json({ error: 'El estadio especificado no existe' });
+
+    const conResultado = await Partido.count({ where: { idLiga, puntosLocal: { [Op.not]: null } } });
+    if (conResultado > 0) {
+      return res.status(409).json({ error: 'La liga ya tiene resultados cargados; no se puede regenerar el fixture' });
+    }
+
+    const participaciones = await Participacion.findAll({ where: { idLiga }, attributes: ['idEquipo'] });
+    if (participaciones.length < 2) {
+      return res.status(409).json({ error: 'Se necesitan al menos 2 equipos inscriptos para generar el fixture' });
+    }
+
+    const rondas = generarRoundRobin(participaciones.map((p) => p.idEquipo));
+
+    t = await sequelize.transaction();
+    await Partido.destroy({ where: { idLiga }, transaction: t }); // limpia partidos pendientes previos
+    const aCrear = [];
+    let fechaRonda = fecha;
+    rondas.forEach((ronda) => {
+      ronda.forEach((m) => {
+        aCrear.push({
+          idLiga, fecha: fechaRonda, hora, idEstadio,
+          idLocal: m.local, idVisitante: m.visitante,
+          puntosLocal: null, puntosVisitante: null, fase: 'liga',
+        });
+      });
+      fechaRonda = sumarDias(fechaRonda, diasEntreFechas);
+    });
+    await Partido.bulkCreate(aCrear, { transaction: t });
+    await t.commit();
+    t = null;
+
+    res.status(201).json({ message: 'Fase de liga generada', partidos: aCrear.length, rondas: rondas.length });
+  } catch (error) {
+    if (t) await t.rollback();
+    console.error('Error al generar fase de liga:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+// POST /ligas/:id/playoffs — genera la primera ronda de playoffs según la tabla.
+const generarPlayoffs = async (req, res) => {
+  const validation = playoffsSchema.safeParse(req.body);
+  if (!validation.success) {
+    return res.status(400).json({ errors: validation.error.errors });
+  }
+  const { fecha, hora, idEstadio } = validation.data;
+  const idLiga = Number(req.params.id);
+
+  try {
+    const liga = await Liga.findByPk(idLiga);
+    if (!liga) return res.status(404).json({ error: 'Liga no encontrada' });
+    if (liga.estado !== 'activa') return res.status(409).json({ error: 'La liga está finalizada' });
+
+    const estadio = await Estadio.findByPk(idEstadio);
+    if (!estadio) return res.status(400).json({ error: 'El estadio especificado no existe' });
+
+    const yaHayPlayoffs = await Partido.count({ where: { idLiga, fase: { [Op.ne]: 'liga' } } });
+    if (yaHayPlayoffs > 0) return res.status(409).json({ error: 'Los playoffs ya fueron generados' });
+
+    const partidosLiga = await Partido.findAll({ where: { idLiga, fase: 'liga' } });
+    if (partidosLiga.length === 0) {
+      return res.status(409).json({ error: 'Primero generá la fase de liga' });
+    }
+    const pendientes = partidosLiga.filter((p) => p.puntosLocal === null);
+    if (pendientes.length > 0) {
+      return res.status(409).json({ error: `La fase de liga no terminó: faltan ${pendientes.length} partido(s) por jugar` });
+    }
+
+    const participaciones = await Participacion.findAll({ where: { idLiga } });
+    const seeds = ordenarPorTabla(participaciones).map((p) => p.idEquipo);
+    const bracket = armarBracketInicial(seeds);
+    if (!bracket) return res.status(409).json({ error: 'No hay suficientes equipos para armar los playoffs' });
+
+    const aCrear = bracket.llaves.map((ll) => ({
+      idLiga, fecha, hora, idEstadio,
+      idLocal: ll.local, idVisitante: ll.visitante,
+      puntosLocal: null, puntosVisitante: null,
+      fase: bracket.fase, ordenLlave: ll.ordenLlave,
+    }));
+    await Partido.bulkCreate(aCrear);
+
+    res.status(201).json({ message: 'Playoffs generados', fase: bracket.fase, partidos: aCrear.length });
+  } catch (error) {
+    console.error('Error al generar playoffs:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { getAll, getActiva, getById, create, update, destroy, clonar, finalizar, generarFaseLiga, generarPlayoffs };
 
 const generarFixtureSchema = z.object({
   fechaInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'fechaInicio debe ser YYYY-MM-DD' }).optional(),

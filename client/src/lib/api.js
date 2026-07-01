@@ -145,6 +145,14 @@ export async function finalizarLiga(id) {
   return fetchProtected(`/ligas/${id}/finalizar`, { method: 'POST' })
 }
 
+export async function generarFaseLiga(id, data) {
+  return fetchProtected(`/ligas/${id}/fixture`, { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function generarPlayoffs(id, data) {
+  return fetchProtected(`/ligas/${id}/playoffs`, { method: 'POST', body: JSON.stringify(data) })
+}
+
 export async function getLigaActiva() {
   try {
     return await fetchPublic('/ligas/activa')
@@ -271,6 +279,7 @@ export async function getPartidos(filters = {}) {
   if (filters.estado) queryParams.append('estado', filters.estado)
   if (filters.desde) queryParams.append('desde', filters.desde)
   if (filters.hasta) queryParams.append('hasta', filters.hasta)
+  if (filters.idLiga) queryParams.append('idLiga', filters.idLiga)
 
   const query = queryParams.toString()
   const url = query ? `/partidos?${query}` : '/partidos'

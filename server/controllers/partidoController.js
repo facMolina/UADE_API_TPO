@@ -1,6 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
+const { Partido, Equipo, Liga, Participacion, Temporada, Categoria, Plantel, Jugador, EstadisticaJugadorPartido, Estadio } = require('../models');
 const { Partido, Equipo, Liga, Participacion, Temporada, Categoria, Plantel, Jugador, EstadisticaJugadorPartido } = require('../models');
 const { Partido, Equipo, Liga, Participacion, Estadio, Temporada, Categoria } = require('../models');
 
@@ -8,6 +9,7 @@ const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),
   desde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'desde debe tener formato YYYY-MM-DD' }).optional(),
   hasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'hasta debe tener formato YYYY-MM-DD' }).optional(),
+  idLiga: z.string().regex(/^\d+$/, { message: 'idLiga debe ser un entero positivo' }).optional(),
 }).strict();
 
 const partidoCreateSchema = z.object({
@@ -70,14 +72,52 @@ const include = [
   { model: Estadio, attributes: ['idEstadio', 'nombre', 'direccion'] },
 ];
 
+const FASE_SIGUIENTE = { cuartos: 'semifinal', semifinal: 'final' };
+
+// Avance automático de playoffs: si todos los partidos de la fase del partido
+// recién cargado ya tienen resultado, genera la ronda siguiente emparejando
+// ganadores por ordenLlave (1º vs 2º, 3º vs 4º...). Corre dentro de la transacción.
+async function avanzarPlayoff(partido, t) {
+  const siguiente = FASE_SIGUIENTE[partido.fase];
+  if (!siguiente) return; // fase 'liga' o 'final': no hay ronda siguiente
+
+  const dela = await Partido.findAll({ where: { idLiga: partido.idLiga, fase: partido.fase }, transaction: t });
+  if (dela.some((p) => p.puntosLocal === null)) return; // ronda incompleta
+
+  const yaExiste = await Partido.count({ where: { idLiga: partido.idLiga, fase: siguiente }, transaction: t });
+  if (yaExiste > 0) return; // ronda siguiente ya generada
+
+  const ganadores = [...dela]
+    .sort((a, b) => a.ordenLlave - b.ordenLlave)
+    .map((p) => (p.puntosLocal > p.puntosVisitante ? p.idLocal : p.idVisitante));
+
+  const aCrear = [];
+  for (let i = 0; i < ganadores.length; i += 2) {
+    aCrear.push({
+      idLiga: partido.idLiga,
+      fecha: partido.fecha,
+      hora: partido.hora,
+      idEstadio: partido.idEstadio,
+      idLocal: ganadores[i],
+      idVisitante: ganadores[i + 1],
+      puntosLocal: null,
+      puntosVisitante: null,
+      fase: siguiente,
+      ordenLlave: i / 2 + 1,
+    });
+  }
+  await Partido.bulkCreate(aCrear, { transaction: t });
+}
+
 const getAll = async (req, res) => {
   const validation = partidoQuerySchema.safeParse(req.query);
   if (!validation.success) {
     return res.status(400).json({ errors: validation.error.errors });
   }
 
-  const { estado, desde, hasta } = validation.data;
+  const { estado, desde, hasta, idLiga } = validation.data;
   const where = {};
+  if (idLiga) where.idLiga = Number(idLiga);
   if (estado === 'pendiente') where.puntosLocal = { [Op.is]: null };
   if (estado === 'jugado') where.puntosLocal = { [Op.not]: null };
   if (desde || hasta) {
@@ -274,27 +314,40 @@ const cargarResultado = async (req, res) => {
       });
     }
 
-    // Bloquear las filas de Participacion (stats por temporada)
-    const partLocal = await Participacion.findOne({
-      where: { idLiga: partido.idLiga, idEquipo: partido.idLocal },
-      transaction: t,
-      lock: t.LOCK.UPDATE,
-    });
-    const partVisitante = await Participacion.findOne({
-      where: { idLiga: partido.idLiga, idEquipo: partido.idVisitante },
-      transaction: t,
-      lock: t.LOCK.UPDATE,
-    });
-
-    if (!partLocal || !partVisitante) {
+    // Empate no permitido en playoff (eliminación directa: tiene que haber ganador).
+    if (partido.fase !== 'liga' && puntosLocal === puntosVisitante) {
       await t.rollback();
       t = null;
-      return res.status(409).json({ error: 'Uno o ambos equipos no están inscriptos en la liga de este partido' });
+      return res.status(400).json({ error: 'Un partido de playoff no puede terminar empatado' });
     }
 
+    // La clasificación refleja SOLO la fase de liga: los playoffs no tocan
+    // Participacion (sí suman a las estadísticas individuales, más abajo).
+    const esFaseLiga = partido.fase === 'liga';
+    let partLocal = null, partVisitante = null;
     let deltaLocalPJ = 1, deltaVisitantePJ = 1;
 
-    if (partido.puntosLocal !== null) {
+    if (esFaseLiga) {
+      // Bloquear las filas de Participacion (stats por temporada)
+      partLocal = await Participacion.findOne({
+        where: { idLiga: partido.idLiga, idEquipo: partido.idLocal },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      partVisitante = await Participacion.findOne({
+        where: { idLiga: partido.idLiga, idEquipo: partido.idVisitante },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+
+      if (!partLocal || !partVisitante) {
+        await t.rollback();
+        t = null;
+        return res.status(409).json({ error: 'Uno o ambos equipos no están inscriptos en la liga de este partido' });
+      }
+    }
+
+    if (esFaseLiga && partido.puntosLocal !== null) {
       // Revertir stats del resultado anterior en Participacion
       deltaLocalPJ = 0;
       deltaVisitantePJ = 0;
@@ -331,38 +384,40 @@ const cargarResultado = async (req, res) => {
 
     await partido.update({ puntosLocal, puntosVisitante }, { transaction: t });
 
-    let localPG = 0, localPE = 0, localPP = 0;
-    let visitantePG = 0, visitantePE = 0, visitantePP = 0;
+    if (esFaseLiga) {
+      let localPG = 0, localPE = 0, localPP = 0;
+      let visitantePG = 0, visitantePE = 0, visitantePP = 0;
 
-    if (puntosLocal > puntosVisitante) {
-      localPG = 1; visitantePP = 1;
-    } else if (puntosLocal < puntosVisitante) {
-      localPP = 1; visitantePG = 1;
-    } else {
-      localPE = 1; visitantePE = 1;
+      if (puntosLocal > puntosVisitante) {
+        localPG = 1; visitantePP = 1;
+      } else if (puntosLocal < puntosVisitante) {
+        localPP = 1; visitantePG = 1;
+      } else {
+        localPE = 1; visitantePE = 1;
+      }
+
+      await partLocal.update({
+        partidosGanados: partLocal.partidosGanados + localPG,
+        partidosEmpatados: partLocal.partidosEmpatados + localPE,
+        partidosPerdidos: partLocal.partidosPerdidos + localPP,
+        puntosFavor: partLocal.puntosFavor + puntosLocal,
+        puntosEnContra: partLocal.puntosEnContra + puntosVisitante,
+        partidosJugados: partLocal.partidosJugados + deltaLocalPJ,
+        puntosTotales: partLocal.puntosTotales + (localPG * 3 + localPE),
+        diferenciaPuntos: partLocal.diferenciaPuntos + (puntosLocal - puntosVisitante),
+      }, { transaction: t });
+
+      await partVisitante.update({
+        partidosGanados: partVisitante.partidosGanados + visitantePG,
+        partidosEmpatados: partVisitante.partidosEmpatados + visitantePE,
+        partidosPerdidos: partVisitante.partidosPerdidos + visitantePP,
+        puntosFavor: partVisitante.puntosFavor + puntosVisitante,
+        puntosEnContra: partVisitante.puntosEnContra + puntosLocal,
+        partidosJugados: partVisitante.partidosJugados + deltaVisitantePJ,
+        puntosTotales: partVisitante.puntosTotales + (visitantePG * 3 + visitantePE),
+        diferenciaPuntos: partVisitante.diferenciaPuntos + (puntosVisitante - puntosLocal),
+      }, { transaction: t });
     }
-
-    await partLocal.update({
-      partidosGanados: partLocal.partidosGanados + localPG,
-      partidosEmpatados: partLocal.partidosEmpatados + localPE,
-      partidosPerdidos: partLocal.partidosPerdidos + localPP,
-      puntosFavor: partLocal.puntosFavor + puntosLocal,
-      puntosEnContra: partLocal.puntosEnContra + puntosVisitante,
-      partidosJugados: partLocal.partidosJugados + deltaLocalPJ,
-      puntosTotales: partLocal.puntosTotales + (localPG * 3 + localPE),
-      diferenciaPuntos: partLocal.diferenciaPuntos + (puntosLocal - puntosVisitante),
-    }, { transaction: t });
-
-    await partVisitante.update({
-      partidosGanados: partVisitante.partidosGanados + visitantePG,
-      partidosEmpatados: partVisitante.partidosEmpatados + visitantePE,
-      partidosPerdidos: partVisitante.partidosPerdidos + visitantePP,
-      puntosFavor: partVisitante.puntosFavor + puntosVisitante,
-      puntosEnContra: partVisitante.puntosEnContra + puntosLocal,
-      partidosJugados: partVisitante.partidosJugados + deltaVisitantePJ,
-      puntosTotales: partVisitante.puntosTotales + (visitantePG * 3 + visitantePE),
-      diferenciaPuntos: partVisitante.diferenciaPuntos + (puntosVisitante - puntosLocal),
-    }, { transaction: t });
 
     // Estadisticas por jugador: solo se tocan si el body las incluye explicitamente
     // (incluso un array vacio reemplaza/limpia). Si no vienen, las stats previas quedan intactas.
@@ -405,6 +460,11 @@ const cargarResultado = async (req, res) => {
           { transaction: t },
         );
       }
+    }
+
+    // Playoffs: si esta ronda quedó completa, generar la siguiente con los ganadores.
+    if (!esFaseLiga) {
+      await avanzarPlayoff(partido, t);
     }
 
     await t.commit();

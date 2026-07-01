@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getClasificacion, getRankings, getLigas, getTemporadas, getCategorias, getLigaActiva } from '@/lib/api'
+import { getClasificacion, getRankings, getLigas, getTemporadas, getCategorias, getLigaActiva, getPartidos } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { PlayoffBracket } from '@/components/PlayoffBracket'
 
 const RANKING_STATS = [
   { key: 'puntos', label: 'Máximos anotadores' },
@@ -69,6 +70,7 @@ export function Clasificacion() {
   const [categoriaSel, setCategoriaSel] = useState('')
   const [teams, setTeams] = useState([])
   const [rankings, setRankings] = useState(null)
+  const [playoffMatches, setPlayoffMatches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [initing, setIniting] = useState(true)
@@ -100,11 +102,16 @@ export function Clasificacion() {
   // Al cambiar la liga elegida, traer tabla + rankings.
   useEffect(() => {
     if (initing) return
-    if (!ligaSel) { setTeams([]); setRankings(null); setLoading(false); return }
+    if (!ligaSel) { setTeams([]); setRankings(null); setPlayoffMatches([]); setLoading(false); return }
     setLoading(true)
     setError(null)
-    Promise.all([getClasificacion(ligaSel.idLiga), getRankings(ligaSel.idLiga)])
-      .then(([clas, rank]) => { setTeams(clas.tabla); setRankings(rank.rankings); setLoading(false) })
+    Promise.all([getClasificacion(ligaSel.idLiga), getRankings(ligaSel.idLiga), getPartidos({ idLiga: ligaSel.idLiga })])
+      .then(([clas, rank, partidos]) => {
+        setTeams(clas.tabla)
+        setRankings(rank.rankings)
+        setPlayoffMatches(partidos.filter(p => p.fase !== 'liga'))
+        setLoading(false)
+      })
       .catch(err => { setError(err.message); setLoading(false) })
   }, [ligaSel?.idLiga, initing])
 
@@ -231,6 +238,8 @@ export function Clasificacion() {
               </tbody>
             </table>
           </div>
+
+          {!loading && <PlayoffBracket partidos={playoffMatches} cantidadEquipos={teams.length} />}
 
           {/* Rankings de jugadores */}
           <div className="mt-12">

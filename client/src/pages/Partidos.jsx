@@ -91,6 +91,7 @@ export function Partidos() {
           {matches.map((match) => {
             const mappedMatch = {
               idPartido: match.idPartido,
+              fase: match.fase,
               date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
               time: match.hora.substring(0, 5),
               localTeam: { initials: match.equipoLocal.nombre.substring(0, 2).toUpperCase(), name: match.equipoLocal.nombre },

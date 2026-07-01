@@ -67,6 +67,10 @@ EstadisticaJugadorPartido.belongsTo(Partido, { foreignKey: 'idPartido' });
 Jugador.hasMany(EstadisticaJugadorPartido, { foreignKey: 'idJugador', onDelete: 'RESTRICT' });
 EstadisticaJugadorPartido.belongsTo(Jugador, { foreignKey: 'idJugador' });
 
+// Estadio 1:N Partido (ON DELETE RESTRICT — no se puede borrar un estadio con partidos)
+Estadio.hasMany(Partido, { foreignKey: 'idEstadio', onDelete: 'RESTRICT' });
+Partido.belongsTo(Estadio, { foreignKey: 'idEstadio' });
+
 module.exports = {
   Liga,
   Usuario,

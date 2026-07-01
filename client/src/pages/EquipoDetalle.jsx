@@ -177,6 +177,7 @@ export function EquipoDetalle() {
                   const rival = isLocal ? match.equipoVisitante : match.equipoLocal
                   const mappedMatch = {
                     idPartido: match.idPartido,
+                    fase: match.fase,
                     date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
@@ -215,6 +216,7 @@ export function EquipoDetalle() {
 
                   const mappedMatch = {
                     idPartido: match.idPartido,
+                    fase: match.fase,
                     date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
                     time: match.hora.substring(0, 5),
                     localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },

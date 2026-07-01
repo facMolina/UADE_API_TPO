@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Trophy, ListOrdered, CalendarDays } from 'lucide-react'
 import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Calendar, ChevronDown, Search } from 'lucide-react'
 import {
   getLigaById,
@@ -8,11 +9,15 @@ import {
   getPlantel,
   getEquipos,
   getJugadores,
+  getEstadios,
+  getPartidos,
   inscribirEquipo,
   desinscribirEquipo,
   agregarAlPlantel,
   actualizarNumeroPlantel,
   quitarDelPlantel,
+  generarFaseLiga,
+  generarPlayoffs,
   generarFixture,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
@@ -23,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select,
@@ -49,6 +55,8 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { EstadoLigaBadge } from '@/pages/admin/Ligas'
+
+const FASE_LABEL = { liga: 'Liga', cuartos: 'Cuartos', semifinal: 'Semifinal', final: 'Final' }
 
 export function AdminLigaDetalle() {
   const { id } = useParams()
@@ -83,6 +91,13 @@ export function AdminLigaDetalle() {
   const [numeroValue, setNumeroValue] = useState('')
   const [savingNumero, setSavingNumero] = useState(false)
 
+  // Fixture / playoffs
+  const [estadios, setEstadios] = useState([])
+  const [partidos, setPartidos] = useState([])
+  const [fixtureForm, setFixtureForm] = useState({ fecha: '', hora: '20:00', diasEntreFechas: '7', idEstadio: '' })
+  const [generandoFixture, setGenerandoFixture] = useState(false)
+  const [playoffForm, setPlayoffForm] = useState({ fecha: '', hora: '20:00', idEstadio: '' })
+  const [generandoPlayoffs, setGenerandoPlayoffs] = useState(false)
   const [generandoFixture, setGenerandoFixture] = useState(false)
   const [confirmGenerarFixture, setConfirmGenerarFixture] = useState(false)
 
@@ -127,13 +142,17 @@ export function AdminLigaDetalle() {
       getPlantel(idLiga),
       getEquipos(),
       getJugadores(),
+      getEstadios(),
+      getPartidos({ idLiga }),
     ])
-      .then(([l, parts, plant, eqs, jugs]) => {
+      .then(([l, parts, plant, eqs, jugs, ests, parts2]) => {
         setLiga(l)
         setParticipaciones(parts)
         setPlantel(plant)
         setEquipos(eqs)
         setJugadores(jugs)
+        setEstadios(ests)
+        setPartidos(parts2)
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
@@ -142,6 +161,9 @@ export function AdminLigaDetalle() {
   useEffect(() => { load() }, [load])
 
   const esActiva = liga?.estado === 'activa'
+
+  const partidosPlayoff = useMemo(() => partidos.filter(p => p.fase && p.fase !== 'liga'), [partidos])
+  const partidosLiga = useMemo(() => partidos.filter(p => !p.fase || p.fase === 'liga'), [partidos])
 
   const equiposDisponibles = useMemo(() => {
     const inscriptos = new Set(participaciones.map(p => p.idEquipo))
@@ -313,6 +335,48 @@ export function AdminLigaDetalle() {
     }
   }
 
+  const handleGenerarFixture = async () => {
+    const { fecha, hora, diasEntreFechas, idEstadio } = fixtureForm
+    if (!fecha || !hora || !idEstadio) {
+      toast.error('Completá fecha, hora y estadio')
+      return
+    }
+    if (Number(diasEntreFechas) < 1) {
+      toast.error('Los días entre fechas deben ser 1 o más')
+      return
+    }
+    setGenerandoFixture(true)
+    try {
+      const r = await generarFaseLiga(idLiga, {
+        fecha, hora, idEstadio: Number(idEstadio), diasEntreFechas: Number(diasEntreFechas) || 7,
+      })
+      toast.success('Fase de liga generada', { description: `${r.partidos} partidos en ${r.rondas} fechas` })
+      load()
+    } catch (err) {
+      toast.error('No se pudo generar el fixture', { description: err.message })
+    } finally {
+      setGenerandoFixture(false)
+    }
+  }
+
+  const handleGenerarPlayoffs = async () => {
+    const { fecha, hora, idEstadio } = playoffForm
+    if (!fecha || !hora || !idEstadio) {
+      toast.error('Completá fecha, hora y estadio')
+      return
+    }
+    setGenerandoPlayoffs(true)
+    try {
+      const r = await generarPlayoffs(idLiga, { fecha, hora, idEstadio: Number(idEstadio) })
+      toast.success('Playoffs generados', { description: `Ronda inicial: ${r.fase} (${r.partidos} partidos)` })
+      load()
+    } catch (err) {
+      toast.error('No se pudieron generar los playoffs', { description: err.message })
+    } finally {
+      setGenerandoPlayoffs(false)
+    }
+  }
+
   if (error) {
     return <ErrorMessage title="Error al cargar la liga" message={error} onRetry={load} />
   }
@@ -368,6 +432,14 @@ export function AdminLigaDetalle() {
           <TabsTrigger value="plantel">
             <User className="size-4" />
             Plantel {!loading && `(${plantel.length})`}
+          </TabsTrigger>
+          <TabsTrigger value="partidos">
+            <CalendarDays className="size-4" />
+            Partidos {!loading && `(${partidos.length})`}
+          </TabsTrigger>
+          <TabsTrigger value="fixture">
+            <ListOrdered className="size-4" />
+            Fixture
           </TabsTrigger>
         </TabsList>
 
@@ -704,6 +776,155 @@ export function AdminLigaDetalle() {
                   </CardContent>
                 </Card>
               ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ------ Tab partidos ------ */}
+        <TabsContent value="partidos" className="space-y-4 mt-4">
+          {loading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : partidos.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                Esta liga todavía no tiene partidos. Generá la fase de liga desde la pestaña Fixture.
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Partidos de la liga</CardTitle>
+                <CardDescription>
+                  {partidosLiga.length} de fase regular
+                  {partidosPlayoff.length > 0 ? ` · ${partidosPlayoff.length} de playoffs` : ''}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha</TableHead>
+                      <TableHead>Partido</TableHead>
+                      <TableHead>Fase</TableHead>
+                      <TableHead className="text-right">Estado</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {partidos.map(p => {
+                      const jugado = p.puntosLocal !== null
+                      const ganoLocal = jugado && p.puntosLocal > p.puntosVisitante
+                      const ganoVis = jugado && p.puntosVisitante > p.puntosLocal
+                      return (
+                        <TableRow key={p.idPartido}>
+                          <TableCell className="text-muted-foreground whitespace-nowrap">{p.fecha}</TableCell>
+                          <TableCell>
+                            <span className={ganoLocal ? 'font-bold text-foreground' : ''}>{p.equipoLocal?.nombre}</span>
+                            <span className="mx-1.5 text-muted-foreground">{jugado ? `${p.puntosLocal} - ${p.puntosVisitante}` : 'vs'}</span>
+                            <span className={ganoVis ? 'font-bold text-foreground' : ''}>{p.equipoVisitante?.nombre}</span>
+                          </TableCell>
+                          <TableCell><Badge variant="outline">{FASE_LABEL[p.fase] || 'Liga'}</Badge></TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant={jugado ? 'secondary' : 'outline'}>{jugado ? 'Jugado' : 'Pendiente'}</Badge>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* ------ Tab fixture / playoffs ------ */}
+        <TabsContent value="fixture" className="space-y-4 mt-4">
+          {!esActiva ? (
+            <Card>
+              <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                La liga está finalizada: no se puede generar fixture ni playoffs.
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><ListOrdered className="size-4" /> Fase de liga</CardTitle>
+                  <CardDescription>
+                    Genera el fixture todos contra todos a una rueda (mitad local, mitad visitante) con los equipos inscriptos.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fxFecha">Fecha de inicio</Label>
+                      <Input id="fxFecha" type="date" value={fixtureForm.fecha} onChange={e => setFixtureForm(f => ({ ...f, fecha: e.target.value }))} disabled={generandoFixture} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fxHora">Hora</Label>
+                      <Input id="fxHora" type="time" value={fixtureForm.hora} onChange={e => setFixtureForm(f => ({ ...f, hora: e.target.value }))} disabled={generandoFixture} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fxDias">Días entre fechas</Label>
+                      <Input id="fxDias" type="number" min={1} max={60} value={fixtureForm.diasEntreFechas} onChange={e => setFixtureForm(f => ({ ...f, diasEntreFechas: e.target.value }))} disabled={generandoFixture} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Estadio</Label>
+                      <Select value={fixtureForm.idEstadio} onValueChange={v => setFixtureForm(f => ({ ...f, idEstadio: v }))} disabled={generandoFixture}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Elegí" /></SelectTrigger>
+                        <SelectContent>
+                          {estadios.map(e => <SelectItem key={e.idEstadio} value={String(e.idEstadio)}>{e.nombre}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <Button onClick={handleGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="w-full font-semibold">
+                    {generandoFixture ? <Loader2 className="animate-spin" /> : <ListOrdered />}
+                    Generar fase de liga
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Regenerar borra los partidos pendientes. No se puede si ya hay resultados cargados.</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><Trophy className="size-4" /> Playoffs</CardTitle>
+                  <CardDescription>
+                    Genera la llave eliminatoria según la tabla. ≥8 equipos: cuartos · 4–7: semis · 2–3: final. Avanza solo al cargar los resultados.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {partidosPlayoff.length > 0 && (
+                    <div className="flex items-center gap-2 rounded-md border border-[#ffb599]/30 bg-[#ffb599]/10 px-3 py-2 text-sm">
+                      <Trophy className="size-4 shrink-0 text-[#ffb599]" />
+                      <span className="text-foreground">Playoffs generados — {partidosPlayoff.length} partidos en juego.</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="poFecha">Fecha</Label>
+                      <Input id="poFecha" type="date" value={playoffForm.fecha} onChange={e => setPlayoffForm(f => ({ ...f, fecha: e.target.value }))} disabled={generandoPlayoffs} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="poHora">Hora</Label>
+                      <Input id="poHora" type="time" value={playoffForm.hora} onChange={e => setPlayoffForm(f => ({ ...f, hora: e.target.value }))} disabled={generandoPlayoffs} />
+                    </div>
+                    <div className="space-y-1.5 col-span-2">
+                      <Label>Estadio</Label>
+                      <Select value={playoffForm.idEstadio} onValueChange={v => setPlayoffForm(f => ({ ...f, idEstadio: v }))} disabled={generandoPlayoffs}>
+                        <SelectTrigger className="w-full"><SelectValue placeholder="Elegí" /></SelectTrigger>
+                        <SelectContent>
+                          {estadios.map(e => <SelectItem key={e.idEstadio} value={String(e.idEstadio)}>{e.nombre}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <Button onClick={handleGenerarPlayoffs} disabled={generandoPlayoffs || partidosPlayoff.length > 0} className="w-full font-semibold">
+                    {generandoPlayoffs ? <Loader2 className="animate-spin" /> : <Trophy />}
+                    {partidosPlayoff.length > 0 ? 'Playoffs ya generados' : 'Generar playoffs'}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Requiere que la fase de liga esté completa (todos los partidos jugados).</p>
+                </CardContent>
+              </Card>
             </div>
           )}
         </TabsContent>

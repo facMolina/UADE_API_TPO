@@ -114,6 +114,8 @@ export function PartidoDetalle() {
   const ganoLocal = jugado && partido.puntosLocal > partido.puntosVisitante
   const ganoVisitante = jugado && partido.puntosVisitante > partido.puntosLocal
   const venue = partido?.Estadio?.nombre || partido?.lugar
+  const FASE_LABEL = { cuartos: 'Cuartos de final', semifinal: 'Semifinal', final: 'Final' }
+  const faseLabel = FASE_LABEL[partido?.fase]
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -129,6 +131,14 @@ export function PartidoDetalle() {
       ) : (
         <div className="bg-[#18181b] border border-[#27272a] rounded-[24px] p-6 md:p-10 mb-12 shadow-lg relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-[#ffb599]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+
+          {faseLabel && (
+            <div className="flex justify-center mb-4 relative z-10">
+              <span className="font-bold text-[#ffb599] text-xs uppercase tracking-wider px-3 py-1 bg-[#ffb599]/10 border border-[#ffb599]/20 rounded-full">
+                {faseLabel}
+              </span>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-center gap-3 mb-8 text-sm text-[#a1a1aa] relative z-10">
             <span className="font-medium">{partido.Liga?.nombre}</span>
