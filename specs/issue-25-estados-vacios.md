@@ -2,7 +2,7 @@
 
 **Rama de Feature**: `spec/issue-25`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Al buscar y no obtener resultados, se muestra un estado vacío genérico sin un botón para 'Limpiar búsqueda', obligando a borrar manualmente el input."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*
