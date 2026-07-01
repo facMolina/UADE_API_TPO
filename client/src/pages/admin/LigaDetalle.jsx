@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Trophy, ListOrdered, CalendarDays } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Calendar, ChevronDown, Search } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -17,6 +18,7 @@ import {
   quitarDelPlantel,
   generarFaseLiga,
   generarPlayoffs,
+  generarFixture,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -96,6 +98,40 @@ export function AdminLigaDetalle() {
   const [generandoFixture, setGenerandoFixture] = useState(false)
   const [playoffForm, setPlayoffForm] = useState({ fecha: '', hora: '20:00', idEstadio: '' })
   const [generandoPlayoffs, setGenerandoPlayoffs] = useState(false)
+  const [generandoFixture, setGenerandoFixture] = useState(false)
+  const [confirmGenerarFixture, setConfirmGenerarFixture] = useState(false)
+
+  const openGenerarFixture = () => {
+    if (participaciones.length < 2) {
+      toast.error('Se necesitan al menos 2 equipos para generar un fixture.')
+      return
+    }
+    setConfirmGenerarFixture(true)
+  }
+
+  const handleGenerarFixture = async () => {
+    setConfirmGenerarFixture(false)
+    setGenerandoFixture(true)
+    try {
+      const res = await generarFixture(idLiga)
+      toast.success(res.message || 'Fixture generado correctamente.', {
+        description: res.partidosGenerados ? `Se crearon ${res.partidosGenerados} partidos.` : undefined,
+      })
+      // Refrescar la vista: los partidos nuevos aparecen sin tener que recargar la página
+      load()
+    } catch (err) {
+      toast.error(err.message || 'Error al generar fixture.')
+    } finally {
+      setGenerandoFixture(false)
+    }
+  }
+
+  // Combobox jugador
+  const [jugadorQuery, setJugadorQuery] = useState('')
+  const [jugadorOpen, setJugadorOpen] = useState(false)
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const comboboxRef = useRef(null)
+  const listboxId = 'plantel-jugador-listbox'
 
   const load = useCallback(() => {
     setLoading(true)
@@ -138,6 +174,72 @@ export function AdminLigaDetalle() {
     const enPlantel = new Set(plantel.map(p => p.idJugador))
     return jugadores.filter(j => !enPlantel.has(j.idJugador))
   }, [jugadores, plantel])
+
+  const jugadoresFiltrados = useMemo(() => {
+    const q = jugadorQuery.toLowerCase()
+    if (!q) return jugadoresDisponibles
+    // Busca por nombre, apellido y categoría (todos los campos visibles en cada item)
+    return jugadoresDisponibles.filter(j =>
+      `${j.nombre} ${j.apellido} ${j.categoria}`.toLowerCase().includes(q)
+    )
+  }, [jugadoresDisponibles, jugadorQuery])
+
+  // Resetea el item resaltado cada vez que cambia el filtro o se abre la lista
+  useEffect(() => {
+    setHighlightedIndex(0)
+  }, [jugadorQuery, jugadorOpen])
+
+  useEffect(() => {
+    if (!jugadorOpen) return
+    const handler = (e) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(e.target)) {
+        setJugadorOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [jugadorOpen])
+
+  const selectJugador = (j) => {
+    setPlantelJugador(String(j.idJugador))
+    setJugadorQuery('')
+    setJugadorOpen(false)
+  }
+
+  const handleComboboxKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (!jugadorOpen) {
+        setJugadorOpen(true)
+        return
+      }
+      setHighlightedIndex(prev => Math.min(prev + 1, jugadoresFiltrados.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setHighlightedIndex(prev => Math.max(prev - 1, 0))
+    } else if (e.key === 'Enter') {
+      if (jugadorOpen && jugadoresFiltrados[highlightedIndex]) {
+        e.preventDefault()
+        selectJugador(jugadoresFiltrados[highlightedIndex])
+      }
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (jugadorOpen) {
+        // Escape cierra siempre. Tab cierra y permite que el navegador siga al
+        // próximo elemento focusable (no llamamos preventDefault para Tab).
+        setJugadorOpen(false)
+        if (e.key === 'Escape') e.preventDefault()
+      }
+    }
+  }
+
+  // Texto a mostrar en el input: el query mientras está abierto, o el nombre del
+  // jugador seleccionado cuando está cerrado. Extraído del JSX para legibilidad.
+  const jugadorSeleccionado = plantelJugador
+    ? jugadoresDisponibles.find(j => String(j.idJugador) === plantelJugador)
+    : null
+  const inputDisplayValue = jugadorOpen
+    ? jugadorQuery
+    : (jugadorSeleccionado ? `${jugadorSeleccionado.nombre} ${jugadorSeleccionado.apellido}` : jugadorQuery)
 
   const plantelPorEquipo = useMemo(() => {
     const grupos = new Map()
@@ -191,6 +293,7 @@ export function AdminLigaDetalle() {
       toast.success(`${nuevo.Jugador?.nombre} ${nuevo.Jugador?.apellido} agregado a ${nuevo.Equipo?.nombre}`)
       setPlantelJugador('')
       setPlantelNumero('')
+      setJugadorQuery('')
     } catch (err) {
       toast.error('No se pudo agregar al plantel', { description: err.message })
     } finally {
@@ -294,9 +397,15 @@ export function AdminLigaDetalle() {
             <Skeleton className="h-4 w-48" />
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full">
             <h1 className="text-3xl font-bold tracking-tight">{liga.nombre}</h1>
             <EstadoLigaBadge estado={liga.estado} />
+            {esActiva && (
+              <Button onClick={openGenerarFixture} disabled={generandoFixture || participaciones.length < 2} className="ml-auto" variant="outline">
+                {generandoFixture ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Calendar className="mr-2 size-4" />}
+                Generar Fixture
+              </Button>
+            )}
           </div>
         )}
         {!loading && (
@@ -470,20 +579,66 @@ export function AdminLigaDetalle() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="flex-1 max-w-xs space-y-2">
-                    <Label>Jugador</Label>
-                    <Select value={plantelJugador} onValueChange={setPlantelJugador} disabled={agregando || jugadoresDisponibles.length === 0}>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder={jugadoresDisponibles.length === 0 ? 'No quedan jugadores libres' : 'Elegí un jugador'} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {jugadoresDisponibles.map(j => (
-                          <SelectItem key={j.idJugador} value={String(j.idJugador)}>
-                            {j.nombre} {j.apellido}{j.posicion ? ` · ${j.posicion}` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <div className="flex-1 max-w-xs space-y-2" ref={comboboxRef}>
+                    <Label htmlFor="plantel-jugador-input">Jugador</Label>
+                    <div className="relative">
+                      <div className="relative flex items-center">
+                        <Search className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+                        <Input
+                          id="plantel-jugador-input"
+                          className="pl-9 pr-8"
+                          placeholder={jugadoresDisponibles.length === 0 ? 'No quedan jugadores libres' : 'Buscar jugador...'}
+                          disabled={agregando || jugadoresDisponibles.length === 0}
+                          value={inputDisplayValue}
+                          onFocus={() => { setJugadorOpen(true); setJugadorQuery('') }}
+                          onChange={e => { setJugadorQuery(e.target.value); setPlantelJugador('') }}
+                          onKeyDown={handleComboboxKeyDown}
+                          role="combobox"
+                          aria-expanded={jugadorOpen}
+                          aria-controls={listboxId}
+                          aria-autocomplete="list"
+                          aria-activedescendant={
+                            jugadorOpen && jugadoresFiltrados[highlightedIndex]
+                              ? `${listboxId}-option-${jugadoresFiltrados[highlightedIndex].idJugador}`
+                              : undefined
+                          }
+                        />
+                        <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
+                      </div>
+                      {jugadorOpen && (
+                        <ul
+                          id={listboxId}
+                          role="listbox"
+                          aria-label="Jugadores disponibles"
+                          className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md overflow-y-auto max-h-56 list-none p-0 m-0"
+                        >
+                          {jugadoresFiltrados.length === 0 ? (
+                            <li className="px-3 py-2 text-sm text-muted-foreground">No se encontraron jugadores.</li>
+                          ) : (
+                            jugadoresFiltrados.map((j, index) => {
+                              const isHighlighted = index === highlightedIndex
+                              return (
+                                <li
+                                  key={j.idJugador}
+                                  id={`${listboxId}-option-${j.idJugador}`}
+                                  role="option"
+                                  aria-selected={isHighlighted}
+                                  className={`flex flex-col items-start gap-0.5 px-3 py-2 text-left text-sm cursor-pointer ${isHighlighted ? 'bg-accent text-accent-foreground' : 'hover:bg-accent hover:text-accent-foreground'}`}
+                                  onMouseEnter={() => setHighlightedIndex(index)}
+                                  onMouseDown={e => {
+                                    e.preventDefault()
+                                    selectJugador(j)
+                                  }}
+                                >
+                                  <span className="font-medium">{j.nombre} {j.apellido}</span>
+                                  {j.posicion && <span className="text-xs text-muted-foreground">{j.posicion}</span>}
+                                </li>
+                              )
+                            })
+                          )}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                   <div className="w-full sm:w-24 space-y-2">
                     <Label htmlFor="plantelNumero">Dorsal</Label>
@@ -818,6 +973,28 @@ export function AdminLigaDetalle() {
             >
               {removing && <Loader2 className="animate-spin" />}
               Quitar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmación generar fixture */}
+      <AlertDialog open={confirmGenerarFixture} onOpenChange={setConfirmGenerarFixture}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Generar fixture para la liga?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se generarán todos los partidos de la fase regular. Si ya había partidos programados y sin jugar, se sobrescribirán.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={generandoFixture}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleGenerarFixture() }}
+              disabled={generandoFixture}
+            >
+              {generandoFixture && <Loader2 className='animate-spin mr-2 size-4' />}
+              Generar
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

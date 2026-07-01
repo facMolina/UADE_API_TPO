@@ -2,6 +2,8 @@ const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 const { Partido, Equipo, Liga, Participacion, Temporada, Categoria, Plantel, Jugador, EstadisticaJugadorPartido, Estadio } = require('../models');
+const { Partido, Equipo, Liga, Participacion, Temporada, Categoria, Plantel, Jugador, EstadisticaJugadorPartido } = require('../models');
+const { Partido, Equipo, Liga, Participacion, Estadio, Temporada, Categoria } = require('../models');
 
 const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),

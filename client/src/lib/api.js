@@ -364,3 +364,7 @@ export async function updateEstadio(id, data) {
 export async function deleteEstadio(id) {
   return fetchProtected(`/estadios/${id}`, { method: 'DELETE' })
 }
+
+export async function generarFixture(id) {
+  return fetchProtected(`/ligas/${id}/fixture`, { method: 'POST' })
+}
