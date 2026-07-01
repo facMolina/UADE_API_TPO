@@ -1,14 +1,12 @@
 import { MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-function TeamBadge({ initials, name, accent = false, score = null }) {
-  return (
-    <div className="flex flex-col gap-2 items-center w-24">
-      <div className={`flex items-center justify-center rounded-[12px] size-16 shrink-0 border transition-transform duration-300 ${accent ? 'bg-[#362621] border-[#ffb599]/30 shadow-[0_0_15px_rgba(255,181,153,0.1)]' : 'bg-[#27272a]/50 border-[#3f3f46]'}`}>
+function TeamBadge({ id, initials, name, accent = false, score = null }) {
+  const innerContent = (
+    <>
+      <div className={"flex items-center justify-center rounded-[12px] size-16 shrink-0 border transition-transform duration-300 " + (accent ? "bg-[#362621] border-[#ffb599]/30 shadow-[0_0_15px_rgba(255,181,153,0.1)]" : "bg-[#27272a]/50 border-[#3f3f46]")}>
         <span
-          className={`font-bold text-3xl tracking-tight ${
-            accent ? 'text-[#ffb599]' : 'text-[#fafafa]'
-          }`}
+          className={"font-bold text-3xl tracking-tight " + (accent ? "text-[#ffb599]" : "text-[#fafafa]")}
         >
           {initials}
         </span>
@@ -17,6 +15,24 @@ function TeamBadge({ initials, name, accent = false, score = null }) {
       {score !== null && (
         <span className="text-2xl font-black text-[#fafafa] mt-1">{score}</span>
       )}
+    </>
+  )
+
+  if (id != null) {
+    return (
+      <Link
+        to={"/equipos/" + id}
+        aria-label={"Ver detalle de " + name}
+        className="flex flex-col gap-2 items-center w-24 hover:opacity-80 transition-opacity"
+      >
+        {innerContent}
+      </Link>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2 items-center w-24">
+      {innerContent}
     </div>
   )
 }
@@ -48,7 +64,7 @@ export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore
 
       {/* Teams */}
       <div className="flex items-center justify-between pt-2">
-        <TeamBadge initials={localTeam.initials} name={localTeam.name} accent={wonLocal || !isFinished} />
+        <TeamBadge id={localTeam.id} initials={localTeam.initials} name={localTeam.name} accent={wonLocal || !isFinished} />
         
         <div className="flex flex-col items-center justify-center px-2">
           {isFinished ? (
@@ -64,7 +80,7 @@ export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore
           )}
         </div>
 
-        <TeamBadge initials={visitorTeam.initials} name={visitorTeam.name} accent={wonVisitor} />
+        <TeamBadge id={visitorTeam.id} initials={visitorTeam.initials} name={visitorTeam.name} accent={wonVisitor} />
       </div>
 
       {/* Venue */}

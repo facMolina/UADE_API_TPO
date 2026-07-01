@@ -54,7 +54,7 @@ export function AdminLayout() {
   const { auth, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const username = auth?.usuario?.usuario || 'admin'
+  const username = auth?.usuario?.nombre ?? auth?.usuario?.usuario ?? 'Admin'
 
   const handleLogout = () => {
     logout()
