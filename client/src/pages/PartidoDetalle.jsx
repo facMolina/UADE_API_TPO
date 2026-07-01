@@ -5,16 +5,8 @@ import { getPartidoById, getPlantel } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { useDocumentTitle } from '@/lib/utils'
-
-const STAT_COLUMNS = [
-  { key: 'puntos', label: 'PTS' },
-  { key: 'rebotes', label: 'REB' },
-  { key: 'asistencias', label: 'AST' },
-  { key: 'robos', label: 'ROB' },
-  { key: 'tapones', label: 'TAP' },
-  { key: 'perdidas', label: 'PER' },
-  { key: 'faltas', label: 'FAL' },
-]
+import { STAT_COLUMNS } from '@/lib/stats'
+import { StatLabel } from '@/components/StatLabel'
 
 function BoxScore({ titulo, stats }) {
   if (stats.length === 0) {
@@ -36,7 +28,9 @@ function BoxScore({ titulo, stats }) {
             <tr className="border-b border-[#27272a]">
               <th className="text-left font-semibold text-[#a1a1aa] px-4 py-3">Jugador</th>
               {STAT_COLUMNS.map(c => (
-                <th key={c.key} className="text-center font-semibold text-[#a1a1aa] px-2 py-3 w-12">{c.label}</th>
+                <th key={c.key} className="text-center font-semibold text-[#a1a1aa] px-2 py-3 w-12">
+                  <StatLabel label={c.label} description={c.description} />
+                </th>
               ))}
             </tr>
           </thead>
