@@ -30,6 +30,9 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Link } from 'react-router-dom'
+import { STAT_COLUMNS } from '@/lib/stats'
+import { StatLabel } from '@/components/StatLabel'
 import {
   Dialog,
   DialogContent,
@@ -72,16 +75,6 @@ import {
 } from '@/components/ui/empty'
 
 const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', lugar: '' }
-
-const STAT_COLUMNS = [
-  { key: 'puntos', label: 'PTS' },
-  { key: 'rebotes', label: 'REB' },
-  { key: 'asistencias', label: 'AST' },
-  { key: 'robos', label: 'ROB' },
-  { key: 'tapones', label: 'TAP' },
-  { key: 'perdidas', label: 'PER' },
-  { key: 'faltas', label: 'FAL' },
-]
 
 const EMPTY_STAT_ROW = { puntos: '0', rebotes: '0', asistencias: '0', robos: '0', tapones: '0', perdidas: '0', faltas: '0' }
 
@@ -276,6 +269,10 @@ export function AdminPartidos() {
 
   const handleSubmitResultado = async (e) => {
     e.preventDefault()
+    if (plantelPartido.length === 0) {
+      setResultError('Ninguno de los dos equipos tiene jugadores en el plantel. Agregá jugadores desde el detalle de la liga antes de cargar el resultado.')
+      return
+    }
     const pl = sumaPuntosEquipo(resultTarget.idLocal)
     const pv = sumaPuntosEquipo(resultTarget.idVisitante)
     if (pl === 0 && pv === 0) {
@@ -817,7 +814,9 @@ export function AdminPartidos() {
                             <tr className="border-b bg-muted/40">
                               <th className="text-left font-medium px-2 py-1.5 min-w-32">Jugador</th>
                               {STAT_COLUMNS.map(c => (
-                                <th key={c.key} className="text-center font-medium px-1 py-1.5 w-14">{c.label}</th>
+                                <th key={c.key} className="text-center font-medium px-1 py-1.5 w-14">
+                                  <StatLabel label={c.label} description={c.description} />
+                                </th>
                               ))}
                             </tr>
                           </thead>
@@ -825,7 +824,13 @@ export function AdminPartidos() {
                             {jugadoresEquipo.map(entry => (
                               <tr key={entry.idJugador} className="border-b last:border-0">
                                 <td className="px-2 py-1 truncate max-w-40">
-                                  {entry.Jugador?.nombre} {entry.Jugador?.apellido}
+                                  <Link
+                                    to={`/jugadores/${entry.idJugador}`}
+                                    target="_blank"
+                                    className="hover:text-[#ffb599] transition-colors"
+                                  >
+                                    {entry.Jugador?.nombre} {entry.Jugador?.apellido}
+                                  </Link>
                                 </td>
                                 {STAT_COLUMNS.map(c => (
                                   <td key={c.key} className="px-1 py-1">
