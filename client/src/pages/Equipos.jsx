@@ -104,7 +104,11 @@ export function Equipos() {
           <select
             value={ligaFilter}
             onChange={e => setLigaFilter(e.target.value)}
-            className="bg-[#18181b] border border-[#27272a] rounded-lg px-4 py-2 text-sm font-medium text-[#fafafa] shadow-sm focus:outline-none focus:border-[#ffb599]/50"
+            className={`bg-[#18181b] rounded-lg px-4 py-2 text-sm font-medium text-[#fafafa] shadow-sm focus:outline-none focus:border-[#ffb599]/50 transition-all ${
+              ligaFilter === '' && ligasDeCategoria.length > 0
+                ? 'border border-[#ffb599]/60 ring-2 ring-[#ffb599]/40'
+                : 'border border-[#27272a]'
+            }`}
           >
             <option value="">
               {ligasDeCategoria.length === 0 ? 'No hay ligas en esta categoría' : 'Elegí una liga'}
