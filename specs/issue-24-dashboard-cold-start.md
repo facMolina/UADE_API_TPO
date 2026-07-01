@@ -1,8 +1,8 @@
-﻿# Especificacion de Feature: Dashboard administrativo "cold-start"
+# Especificacion de Feature: Dashboard administrativo "cold-start"
 
 **Rama de Feature**: `spec/issue-24`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Un admin nuevo que inicia sesión se encuentra con un dashboard vacío y ninguna indicación de qué debe hacer primero. Reemplazar los gráficos vacíos con una card de onboarding."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*
