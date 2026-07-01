@@ -37,12 +37,12 @@ function TeamBadge({ id, initials, name, accent = false, score = null }) {
   )
 }
 
-export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore, awayScore, isFinished }) {
+export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore, awayScore, isFinished, idPartido }) {
   const wonLocal = isFinished && homeScore > awayScore;
   const wonVisitor = isFinished && awayScore > homeScore;
 
-  return (
-    <div className="bg-[#18181b] border border-[#27272a] flex flex-col gap-5 p-6 rounded-[16px] relative shadow-lg hover:shadow-xl hover:border-[#3f3f46] hover:-translate-y-1 transition-all duration-300 group overflow-hidden">
+  const card = (
+    <div className="bg-[#18181b] border border-[#27272a] flex flex-col gap-5 p-6 rounded-[16px] relative shadow-lg hover:shadow-xl hover:border-[#3f3f46] hover:-translate-y-1 transition-all duration-300 group overflow-hidden h-full">
       {/* Background subtle glow */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#ffb599]/[0.02] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
@@ -92,4 +92,9 @@ export function MatchCard({ date, time, localTeam, visitorTeam, venue, homeScore
       </div>
     </div>
   )
+
+  if (idPartido) {
+    return <Link to={`/partidos/${idPartido}`} className="block h-full">{card}</Link>
+  }
+  return card
 }

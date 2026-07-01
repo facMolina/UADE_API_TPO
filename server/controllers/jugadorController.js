@@ -1,7 +1,10 @@
 const { z } = require('zod');
-const { Jugador, Plantel, Equipo, Liga, Temporada, Categoria } = require('../models');
+const { fn, col } = require('sequelize');
+const { Jugador, Plantel, Equipo, Liga, Temporada, Categoria, EstadisticaJugadorPartido, Partido } = require('../models');
 
 const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot'];
+const STAT_FIELDS = ['puntos', 'rebotes', 'asistencias', 'robos', 'tapones', 'perdidas', 'faltas'];
+const round1 = (n) => Math.round(n * 10) / 10;
 
 const jugadorCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
@@ -68,6 +71,48 @@ const conEdad = (jugador) => {
   return { ...json, Plantels: ordenarPlantels(json.Plantels), edad: calcularEdad(json.fechaNacimiento) };
 };
 
+// Totales + promedios + valoracion de un jugador, agregados sobre EstadisticaJugadorPartido.
+// Si se pasa idTemporada, solo considera partidos de ligas de esa temporada.
+const calcularEstadisticas = async (idJugador, idTemporada) => {
+  const include = [];
+  if (idTemporada) {
+    include.push({
+      model: Partido,
+      attributes: [],
+      required: true,
+      include: [{ model: Liga, attributes: [], where: { idTemporada }, required: true }],
+    });
+  }
+
+  const row = await EstadisticaJugadorPartido.findOne({
+    where: { idJugador },
+    include,
+    attributes: [
+      [fn('COUNT', col('EstadisticaJugadorPartido.idPartido')), 'partidosJugados'],
+      ...STAT_FIELDS.map((f) => [fn('SUM', col(f)), f]),
+    ],
+    raw: true,
+  });
+
+  const partidosJugados = Number(row?.partidosJugados) || 0;
+  const totales = {};
+  STAT_FIELDS.forEach((f) => { totales[f] = Number(row?.[f]) || 0; });
+
+  const valoracionTotal = totales.puntos + totales.rebotes + totales.asistencias
+    + totales.robos + totales.tapones - totales.perdidas - totales.faltas;
+
+  const promedios = {};
+  STAT_FIELDS.forEach((f) => { promedios[f] = partidosJugados > 0 ? round1(totales[f] / partidosJugados) : 0; });
+
+  return {
+    partidosJugados,
+    totales,
+    promedios,
+    valoracionTotal,
+    valoracionPromedio: partidosJugados > 0 ? round1(valoracionTotal / partidosJugados) : 0,
+  };
+};
+
 const getAll = async (req, res) => {
   let ligaWhere;
   if (req.query.idCategoria !== undefined) {
@@ -89,6 +134,14 @@ const getAll = async (req, res) => {
 };
 
 const getById = async (req, res) => {
+  let idTemporada;
+  if (req.query.idTemporada !== undefined) {
+    idTemporada = Number(req.query.idTemporada);
+    if (!Number.isInteger(idTemporada) || idTemporada <= 0) {
+      return res.status(400).json({ error: 'idTemporada inválido' });
+    }
+  }
+
   try {
     const jugador = await Jugador.findByPk(req.params.id, {
       include: [includePlantel()],
@@ -96,7 +149,8 @@ const getById = async (req, res) => {
     if (!jugador) {
       return res.status(404).json({ error: 'Jugador no encontrado' });
     }
-    res.json(conEdad(jugador));
+    const estadisticas = await calcularEstadisticas(jugador.idJugador, idTemporada);
+    res.json({ ...conEdad(jugador), estadisticas });
   } catch (error) {
     console.error('Error al obtener jugador:', error);
     res.status(500).json({ error: 'Error interno del servidor' });

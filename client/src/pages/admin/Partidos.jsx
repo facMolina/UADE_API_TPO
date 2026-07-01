@@ -14,6 +14,7 @@ import {
   getPartidos,
   getLigas,
   getParticipaciones,
+  getPlantel,
   getEstadios,
   createPartido,
   updatePartido,
@@ -30,6 +31,9 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Link } from 'react-router-dom'
+import { STAT_COLUMNS } from '@/lib/stats'
+import { StatLabel } from '@/components/StatLabel'
 import {
   Dialog,
   DialogContent,
@@ -73,6 +77,8 @@ import {
 
 const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', idEstadio: '' }
 
+const EMPTY_STAT_ROW = { puntos: '0', rebotes: '0', asistencias: '0', robos: '0', tapones: '0', perdidas: '0', faltas: '0' }
+
 // Classname de los <input> de edición inline. Se reusa en ambos puntajes (local
 // y visitante) para evitar duplicación de ~10 utility classes.
 const INLINE_INPUT_BASE = 'w-12 text-center tabular-nums font-bold text-sm bg-surface rounded px-1 py-0.5 focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none'
@@ -110,9 +116,11 @@ export function AdminPartidos() {
 
   // Resultado
   const [resultTarget, setResultTarget] = useState(null)
-  const [resultForm, setResultForm] = useState({ puntosLocal: '', puntosVisitante: '' })
   const [resultError, setResultError] = useState(null)
   const [savingResult, setSavingResult] = useState(false)
+  const [plantelPartido, setPlantelPartido] = useState([])
+  const [loadingPlantel, setLoadingPlantel] = useState(false)
+  const [statsForm, setStatsForm] = useState({})
 
   // Inline editing
   const [editingId, setEditingId] = useState(null)
@@ -231,32 +239,73 @@ export function AdminPartidos() {
 
   const openResultado = (partido) => {
     setResultTarget(partido)
-    setResultForm({
-      puntosLocal: partido.puntosLocal !== null ? String(partido.puntosLocal) : '',
-      puntosVisitante: partido.puntosVisitante !== null ? String(partido.puntosVisitante) : '',
-    })
     setResultError(null)
+    setPlantelPartido([])
+    setStatsForm({})
+    setLoadingPlantel(true)
+    getPlantel(partido.idLiga)
+      .then(entries => {
+        const delPartido = entries.filter(e => e.idEquipo === partido.idLocal || e.idEquipo === partido.idVisitante)
+        setPlantelPartido(delPartido)
+        const existentes = new Map((partido.EstadisticaJugadorPartidos || []).map(e => [e.idJugador, e]))
+        const initial = {}
+        delPartido.forEach(entry => {
+          const previa = existentes.get(entry.idJugador)
+          initial[entry.idJugador] = previa
+            ? Object.fromEntries(STAT_COLUMNS.map(c => [c.key, String(previa[c.key] ?? 0)]))
+            : { ...EMPTY_STAT_ROW }
+        })
+        setStatsForm(initial)
+      })
+      .catch(err => toast.error('No se pudo cargar el plantel de la liga', { description: err.message }))
+      .finally(() => setLoadingPlantel(false))
   }
+
+  const handleStatChange = (idJugador, campo, valor) => {
+    setStatsForm(prev => ({ ...prev, [idJugador]: { ...prev[idJugador], [campo]: valor } }))
+  }
+
+  // El puntaje de cada equipo es la suma de los puntos de sus jugadores en el plantel.
+  const sumaPuntosEquipo = (idEquipo) => plantelPartido
+    .filter(entry => entry.idEquipo === idEquipo)
+    .reduce((acc, entry) => acc + (Number(statsForm[entry.idJugador]?.puntos) || 0), 0)
 
   const handleSubmitResultado = async (e) => {
     e.preventDefault()
-    const pl = Number(resultForm.puntosLocal)
-    const pv = Number(resultForm.puntosVisitante)
-    if (resultForm.puntosLocal === '' || resultForm.puntosVisitante === '' ||
-        !Number.isInteger(pl) || !Number.isInteger(pv) || pl < 0 || pv < 0 || pl > 999 || pv > 999) {
-      setResultError('Ingresá puntajes válidos (enteros entre 0 y 999).')
+    if (plantelPartido.length === 0) {
+      setResultError('Ninguno de los dos equipos tiene jugadores en el plantel. Agregá jugadores desde el detalle de la liga antes de cargar el resultado.')
+      return
+    }
+    const pl = sumaPuntosEquipo(resultTarget.idLocal)
+    const pv = sumaPuntosEquipo(resultTarget.idVisitante)
+    if (pl === 0 && pv === 0) {
+      setResultError('Cargá los puntos de los jugadores para calcular el resultado.')
+      return
+    }
+    if (pl > 999 || pv > 999) {
+      setResultError('El total de puntos de un equipo no puede superar 999.')
       return
     }
     setResultError(null)
+    const estadisticas = plantelPartido.map(entry => {
+      const stats = statsForm[entry.idJugador] || EMPTY_STAT_ROW
+      const row = { idJugador: entry.idJugador }
+      STAT_COLUMNS.forEach(c => { row[c.key] = Number(stats[c.key]) || 0 })
+      return row
+    })
+
     setSavingResult(true)
     try {
-      await cargarResultado(resultTarget.idPartido, pl, pv)
+      const actualizado = await cargarResultado(resultTarget.idPartido, pl, pv, estadisticas)
       setPartidos(prev => prev.map(p =>
         p.idPartido === resultTarget.idPartido ? { ...p, puntosLocal: pl, puntosVisitante: pv } : p
       ))
       toast.success('Resultado cargado', {
         description: `${resultTarget.equipoLocal?.nombre} ${pl} - ${pv} ${resultTarget.equipoVisitante?.nombre}. Las estadísticas se actualizaron automáticamente.`,
       })
+      if (actualizado.warnings?.length > 0) {
+        actualizado.warnings.forEach(w => toast.warning('Atención', { description: w }))
+      }
       setResultTarget(null)
     } catch (err) {
       setResultError(err.message)
@@ -365,6 +414,9 @@ export function AdminPartidos() {
   const equiposParaSelect = editing && equiposLiga.length === 0 && loadingEquipos
     ? []
     : equiposLiga
+
+  const sumaLocal = resultTarget ? sumaPuntosEquipo(resultTarget.idLocal) : 0
+  const sumaVisitante = resultTarget ? sumaPuntosEquipo(resultTarget.idVisitante) : 0
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
@@ -718,7 +770,7 @@ export function AdminPartidos() {
 
       {/* Modal resultado */}
       <Dialog open={!!resultTarget} onOpenChange={(open) => !open && !savingResult && setResultTarget(null)}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {resultTarget?.puntosLocal !== null ? 'Modificar resultado' : 'Cargar resultado'}
@@ -728,48 +780,92 @@ export function AdminPartidos() {
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitResultado} className="space-y-5">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="puntosLocal" className="justify-center text-center w-full">
-                  {resultTarget?.equipoLocal?.nombre} <span className="text-muted-foreground">(Local)</span>
-                </Label>
-                <Input
-                  id="puntosLocal"
-                  type="number"
-                  min={0}
-                  max={999}
-                  inputMode="numeric"
-                  className="text-center text-2xl font-bold h-14 tabular-nums"
-                  value={resultForm.puntosLocal}
-                  onChange={e => setResultForm(f => ({ ...f, puntosLocal: e.target.value }))}
-                  autoFocus
-                  disabled={savingResult}
-                />
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-lg border bg-muted/20 py-4">
+              <div className="space-y-1 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {resultTarget?.equipoLocal?.nombre} <span className="text-xs">(Local)</span>
+                </p>
+                <p className="text-4xl font-black tabular-nums">{sumaLocal}</p>
               </div>
-              <span className="pb-4 text-muted-foreground text-sm font-medium">vs</span>
-              <div className="space-y-2">
-                <Label htmlFor="puntosVisitante" className="justify-center text-center w-full">
-                  {resultTarget?.equipoVisitante?.nombre} <span className="text-muted-foreground">(Visitante)</span>
-                </Label>
-                <Input
-                  id="puntosVisitante"
-                  type="number"
-                  min={0}
-                  max={999}
-                  inputMode="numeric"
-                  className="text-center text-2xl font-bold h-14 tabular-nums"
-                  value={resultForm.puntosVisitante}
-                  onChange={e => setResultForm(f => ({ ...f, puntosVisitante: e.target.value }))}
-                  disabled={savingResult}
-                />
+              <span className="text-muted-foreground text-sm font-medium">vs</span>
+              <div className="space-y-1 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {resultTarget?.equipoVisitante?.nombre} <span className="text-xs">(Visitante)</span>
+                </p>
+                <p className="text-4xl font-black tabular-nums">{sumaVisitante}</p>
               </div>
             </div>
 
             <p className="text-xs text-muted-foreground">
-              {resultTarget?.puntosLocal !== null
-                ? 'Este partido ya tiene resultado: al guardar se revierten las estadísticas anteriores y se aplican las nuevas.'
-                : 'Al confirmar, se actualizan automáticamente las estadísticas de ambos equipos.'}
+              El resultado se calcula automáticamente sumando los puntos (PTS) de cada jugador.
+              {resultTarget?.puntosLocal !== null && ' Al guardar se reemplazan las estadísticas anteriores.'}
             </p>
+
+            <div className="space-y-4">
+              <Label>Estadísticas por jugador</Label>
+              {loadingPlantel ? (
+                <Skeleton className="h-32 w-full" />
+              ) : plantelPartido.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Ningún jugador de estos equipos está en el plantel de la liga.
+                </p>
+              ) : (
+                [resultTarget?.idLocal, resultTarget?.idVisitante].map(idEquipo => {
+                  const jugadoresEquipo = plantelPartido.filter(e => e.idEquipo === idEquipo)
+                  if (jugadoresEquipo.length === 0) return null
+                  const nombreEquipo = idEquipo === resultTarget?.idLocal
+                    ? resultTarget?.equipoLocal?.nombre
+                    : resultTarget?.equipoVisitante?.nombre
+                  return (
+                    <div key={idEquipo} className="space-y-2">
+                      <p className="text-sm font-semibold">{nombreEquipo}</p>
+                      <div className="overflow-x-auto rounded-md border">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b bg-muted/40">
+                              <th className="text-left font-medium px-2 py-1.5 min-w-32">Jugador</th>
+                              {STAT_COLUMNS.map(c => (
+                                <th key={c.key} className="text-center font-medium px-1 py-1.5 w-14">
+                                  <StatLabel label={c.label} description={c.description} />
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {jugadoresEquipo.map(entry => (
+                              <tr key={entry.idJugador} className="border-b last:border-0">
+                                <td className="px-2 py-1 truncate max-w-40">
+                                  <Link
+                                    to={`/jugadores/${entry.idJugador}`}
+                                    target="_blank"
+                                    className="hover:text-[#ffb599] transition-colors"
+                                  >
+                                    {entry.Jugador?.nombre} {entry.Jugador?.apellido}
+                                  </Link>
+                                </td>
+                                {STAT_COLUMNS.map(c => (
+                                  <td key={c.key} className="px-1 py-1">
+                                    <Input
+                                      type="number"
+                                      min={0}
+                                      max={999}
+                                      className="h-8 text-center tabular-nums px-1"
+                                      value={statsForm[entry.idJugador]?.[c.key] ?? '0'}
+                                      onChange={e => handleStatChange(entry.idJugador, c.key, e.target.value)}
+                                      disabled={savingResult}
+                                    />
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
 
             {resultError && (
               <p className="text-sm text-destructive border border-destructive/30 bg-destructive/5 rounded-md px-3 py-2">

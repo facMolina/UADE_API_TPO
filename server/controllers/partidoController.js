@@ -1,6 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
+const { Partido, Equipo, Liga, Participacion, Temporada, Categoria, Plantel, Jugador, EstadisticaJugadorPartido } = require('../models');
 const { Partido, Equipo, Liga, Participacion, Estadio, Temporada, Categoria } = require('../models');
 
 const partidoQuerySchema = z.object({
@@ -26,9 +27,24 @@ const partidoUpdateSchema = z.object({
   idVisitante: z.number().int().positive({ message: 'idVisitante debe ser un entero positivo' }).optional(),
 }).strict();
 
+const estadisticaJugadorSchema = z.object({
+  idJugador: z.number().int().positive({ message: 'idJugador debe ser un entero positivo' }),
+  puntos: z.number().int().min(0).max(999).default(0),
+  rebotes: z.number().int().min(0).max(999).default(0),
+  asistencias: z.number().int().min(0).max(999).default(0),
+  robos: z.number().int().min(0).max(999).default(0),
+  tapones: z.number().int().min(0).max(999).default(0),
+  perdidas: z.number().int().min(0).max(999).default(0),
+  faltas: z.number().int().min(0).max(999).default(0),
+}).strict();
+
 const resultadoSchema = z.object({
   puntosLocal: z.number().int().min(0, { message: 'puntosLocal debe ser >= 0' }).max(999),
   puntosVisitante: z.number().int().min(0, { message: 'puntosVisitante debe ser >= 0' }).max(999),
+  estadisticas: z.array(estadisticaJugadorSchema).max(100).refine(
+    (arr) => new Set(arr.map((e) => e.idJugador)).size === arr.length,
+    { message: 'No puede haber estadísticas duplicadas para el mismo jugador' },
+  ).optional(),
 }).strict();
 
 const includeLiga = {
@@ -40,10 +56,17 @@ const includeLiga = {
   ],
 };
 
+const includeEstadisticas = {
+  model: EstadisticaJugadorPartido,
+  attributes: ['idJugador', 'puntos', 'rebotes', 'asistencias', 'robos', 'tapones', 'perdidas', 'faltas'],
+  include: [{ model: Jugador, attributes: ['idJugador', 'nombre', 'apellido'] }],
+};
+
 const include = [
   { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
   { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
   includeLiga,
+  includeEstadisticas,
   { model: Estadio, attributes: ['idEstadio', 'nombre', 'direccion'] },
 ];
 
@@ -229,7 +252,7 @@ const cargarResultado = async (req, res) => {
     return res.status(400).json({ errors: validation.error.errors });
   }
 
-  const { puntosLocal, puntosVisitante } = validation.data;
+  const { puntosLocal, puntosVisitante, estadisticas } = validation.data;
   let t;
 
   try {
@@ -341,12 +364,56 @@ const cargarResultado = async (req, res) => {
       diferenciaPuntos: partVisitante.diferenciaPuntos + (puntosVisitante - puntosLocal),
     }, { transaction: t });
 
+    // Estadisticas por jugador: solo se tocan si el body las incluye explicitamente
+    // (incluso un array vacio reemplaza/limpia). Si no vienen, las stats previas quedan intactas.
+    const warnings = [];
+    if (estadisticas !== undefined) {
+      const idsJugadores = estadisticas.map((e) => e.idJugador);
+
+      if (idsJugadores.length > 0) {
+        const plantel = await Plantel.findAll({
+          where: { idLiga: partido.idLiga, idJugador: { [Op.in]: idsJugadores } },
+          transaction: t,
+        });
+        const plantelPorJugador = new Map(plantel.map((p) => [p.idJugador, p]));
+        const faltantes = idsJugadores.filter((id) => !plantelPorJugador.has(id));
+        if (faltantes.length > 0) {
+          await t.rollback();
+          t = null;
+          return res.status(400).json({
+            error: `Los siguientes jugadores no pertenecen al plantel de esta liga: ${faltantes.join(', ')}`,
+          });
+        }
+
+        const sumaPuntosPorEquipo = { [partido.idLocal]: 0, [partido.idVisitante]: 0 };
+        estadisticas.forEach((e) => {
+          const idEquipo = plantelPorJugador.get(e.idJugador).idEquipo;
+          sumaPuntosPorEquipo[idEquipo] += e.puntos;
+        });
+        if (sumaPuntosPorEquipo[partido.idLocal] !== puntosLocal) {
+          warnings.push(`La suma de puntos del equipo local (${sumaPuntosPorEquipo[partido.idLocal]}) no coincide con el resultado cargado (${puntosLocal})`);
+        }
+        if (sumaPuntosPorEquipo[partido.idVisitante] !== puntosVisitante) {
+          warnings.push(`La suma de puntos del equipo visitante (${sumaPuntosPorEquipo[partido.idVisitante]}) no coincide con el resultado cargado (${puntosVisitante})`);
+        }
+      }
+
+      await EstadisticaJugadorPartido.destroy({ where: { idPartido: partido.idPartido }, transaction: t });
+      if (estadisticas.length > 0) {
+        await EstadisticaJugadorPartido.bulkCreate(
+          estadisticas.map((e) => ({ idPartido: partido.idPartido, ...e })),
+          { transaction: t },
+        );
+      }
+    }
+
     await t.commit();
     t = null;
 
     const partidoFinal = await Partido.findByPk(partido.idPartido, {
       include: [
         includeLiga,
+        includeEstadisticas,
         {
           model: Equipo,
           as: 'equipoLocal',
@@ -374,7 +441,7 @@ const cargarResultado = async (req, res) => {
       ],
     });
 
-    res.json(partidoFinal);
+    res.json({ ...partidoFinal.toJSON(), warnings });
   } catch (error) {
     if (t) await t.rollback();
     console.error('Error al cargar resultado:', error);

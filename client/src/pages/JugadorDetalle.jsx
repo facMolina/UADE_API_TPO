@@ -1,22 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { getJugadorById } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { useDocumentTitle } from '@/lib/utils'
+import { STAT_COLUMNS } from '@/lib/stats'
+import { StatLabel } from '@/components/StatLabel'
 
 export function JugadorDetalle() {
   const { id } = useParams()
   const [jugador, setJugador] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [temporadaFilter, setTemporadaFilter] = useState('total')
 
   useDocumentTitle(jugador ? `${jugador.nombre} ${jugador.apellido}` : 'Cargando Jugador')
 
-  const fetchJugador = () => {
+  const fetchJugador = useCallback(() => {
     setLoading(true)
     setError(null)
-    getJugadorById(id)
+    const filters = temporadaFilter === 'total' ? {} : { idTemporada: temporadaFilter }
+    getJugadorById(id, filters)
       .then(data => {
         setJugador(data)
         setLoading(false)
@@ -25,11 +29,11 @@ export function JugadorDetalle() {
         setError(err.message)
         setLoading(false)
       })
-  }
+  }, [id, temporadaFilter])
 
   useEffect(() => {
     fetchJugador()
-  }, [id])
+  }, [fetchJugador])
 
   if (error && !loading) {
     return (
@@ -47,6 +51,12 @@ export function JugadorDetalle() {
   }
 
   const historial = jugador?.Plantels || []
+  const temporadas = [...new Map(
+    historial
+      .filter(entry => entry.Liga?.Temporada)
+      .map(entry => [entry.Liga.Temporada.idTemporada, entry.Liga.Temporada])
+  ).values()]
+  const estadisticas = jugador?.estadisticas
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -104,6 +114,94 @@ export function JugadorDetalle() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="mb-12">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-[#27272a]/50 pb-3">
+          <h2 className="text-2xl font-bold text-[#fafafa]">Estadísticas</h2>
+          {temporadas.length > 0 && (
+            <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+              <button
+                onClick={() => setTemporadaFilter('total')}
+                className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                  temporadaFilter === 'total' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                }`}
+              >
+                Total
+              </button>
+              {temporadas.map(t => (
+                <button
+                  key={t.idTemporada}
+                  onClick={() => setTemporadaFilter(String(t.idTemporada))}
+                  className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                    temporadaFilter === String(t.idTemporada) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                  }`}
+                >
+                  {t.nombre}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <Skeleton className="h-40 w-full rounded-xl" />
+        ) : !estadisticas || estadisticas.partidosJugados === 0 ? (
+          <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center">
+            <p className="text-[#71717a] font-medium">
+              {temporadaFilter === 'total' ? 'Todavía no tiene estadísticas registradas.' : 'No jugó partidos con estadísticas en esta temporada.'}
+            </p>
+          </div>
+        ) : (
+          <div className="bg-[#18181b] border border-[#27272a] rounded-xl overflow-hidden">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-[#27272a]/50 p-px">
+              <div className="bg-[#18181b] p-4 text-center">
+                <p className="text-xs text-[#a1a1aa] uppercase font-semibold tracking-wider mb-1">Partidos</p>
+                <p className="text-2xl font-black text-[#fafafa]">{estadisticas.partidosJugados}</p>
+              </div>
+              <div className="bg-[#18181b] p-4 text-center">
+                <p className="text-xs text-[#a1a1aa] uppercase font-semibold tracking-wider mb-1">Puntos/PJ</p>
+                <p className="text-2xl font-black text-[#ffb599]">{estadisticas.promedios.puntos}</p>
+              </div>
+              <div className="bg-[#18181b] p-4 text-center">
+                <p className="text-xs text-[#a1a1aa] uppercase font-semibold tracking-wider mb-1">Valoración</p>
+                <p className="text-2xl font-black text-[#fafafa]">{estadisticas.valoracionTotal}</p>
+              </div>
+              <div className="bg-[#18181b] p-4 text-center">
+                <p className="text-xs text-[#a1a1aa] uppercase font-semibold tracking-wider mb-1">Valoración/PJ</p>
+                <p className="text-2xl font-black text-[#fafafa]">{estadisticas.valoracionPromedio}</p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[#27272a]">
+                    <th className="text-left font-semibold text-[#a1a1aa] px-4 py-3"></th>
+                    {STAT_COLUMNS.map(c => (
+                      <th key={c.key} className="text-center font-semibold text-[#a1a1aa] px-2 py-3">
+                        <StatLabel label={c.label} description={c.description} />
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-[#27272a]/50">
+                    <td className="px-4 py-2.5 text-[#71717a] font-medium">Totales</td>
+                    {STAT_COLUMNS.map(c => (
+                      <td key={c.key} className="text-center px-2 py-2.5 font-bold text-[#fafafa] tabular-nums">{estadisticas.totales[c.key]}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-2.5 text-[#71717a] font-medium">Por partido</td>
+                    {STAT_COLUMNS.map(c => (
+                      <td key={c.key} className="text-center px-2 py-2.5 text-[#a1a1aa] tabular-nums">{estadisticas.promedios[c.key]}</td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
 
       <div>

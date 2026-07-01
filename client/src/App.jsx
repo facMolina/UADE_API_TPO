@@ -4,6 +4,7 @@ import { Footer } from '@/components/Footer'
 import { Home } from '@/pages/Home'
 import { Clasificacion } from '@/pages/Clasificacion'
 import { Partidos } from '@/pages/Partidos'
+import { PartidoDetalle } from '@/pages/PartidoDetalle'
 import { Equipos } from '@/pages/Equipos'
 import { EquipoDetalle } from '@/pages/EquipoDetalle'
 import { Jugadores } from '@/pages/Jugadores'
@@ -11,6 +12,7 @@ import { JugadorDetalle } from '@/pages/JugadorDetalle'
 import { Login } from '@/pages/Login'
 import { AuthProvider } from '@/lib/auth'
 import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { RequireAuth } from '@/components/admin/RequireAuth'
 import { AdminLayout } from '@/components/admin/AdminLayout'
 import { AdminDashboard } from '@/pages/admin/Dashboard'
@@ -38,13 +40,14 @@ function PublicLayout() {
 export default function App() {
   return (
     <AuthProvider>
-      <>
+      <TooltipProvider delayDuration={150}>
         <Toaster position="bottom-right" richColors closeButton />
         <Routes>
           <Route element={<PublicLayout />}>
             <Route path="/" element={<Home />} />
             <Route path="/clasificacion" element={<Clasificacion />} />
             <Route path="/partidos" element={<Partidos />} />
+            <Route path="/partidos/:id" element={<PartidoDetalle />} />
             <Route path="/equipos" element={<Equipos />} />
             <Route path="/equipos/:id" element={<EquipoDetalle />} />
             <Route path="/jugadores" element={<Jugadores />} />
@@ -72,7 +75,7 @@ export default function App() {
             <Route path="estadios" element={<AdminEstadios />} />
           </Route>
         </Routes>
-      </>
+      </TooltipProvider>
     </AuthProvider>
   )
 }
