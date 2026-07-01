@@ -1,7 +1,7 @@
 ﻿# Especificacion de Feature: Edición de resultados inline (tabla masiva)
 **Rama de Feature**: spec/issue-29  
 **Creado**: 2026-06-19
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Cargar una jornada de 20 partidos requiere más de 80 clics abriendo un modal por cada encuentro. Se necesita edición tipo 'spreadsheet' (Excel) directamente en la tabla, con navegación por teclado (Tab/Enter)."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*

@@ -27,4 +27,7 @@ router.delete('/:id/plantel/:idJugador', validateId, authenticateJWT, plantelCon
 router.post('/:id/clonar', validateId, authenticateJWT, ligaController.clonar);
 router.post('/:id/finalizar', validateId, authenticateJWT, ligaController.finalizar);
 
+// Fixture
+router.post('/:id/fixture', validateId, authenticateJWT, ligaController.generarFixture);
+
 module.exports = router;

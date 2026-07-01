@@ -1,7 +1,7 @@
 ﻿# Especificacion de Feature: Generador automático de fixture
 **Rama de Feature**: `spec/issue-30`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Crear ligas masivas (ej. 50 equipos) requiere generar encuentros uno por uno (1225 combinaciones)."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*
