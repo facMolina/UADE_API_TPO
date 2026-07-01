@@ -23,9 +23,13 @@ const Partido = sequelize.define('Partido', {
     type: DataTypes.TIME,
     allowNull: false,
   },
-  lugar: {
-    type: DataTypes.STRING,
+  idEstadio: {
+    type: DataTypes.INTEGER,
     allowNull: false,
+    references: {
+      model: 'estadios',
+      key: 'idEstadio',
+    },
   },
   puntosLocal: {
     type: DataTypes.INTEGER,

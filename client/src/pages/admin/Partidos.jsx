@@ -15,6 +15,7 @@ import {
   getLigas,
   getParticipaciones,
   getPlantel,
+  getEstadios,
   createPartido,
   updatePartido,
   deletePartido,
@@ -74,7 +75,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 
-const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', lugar: '' }
+const EMPTY_FORM = { idLiga: '', idLocal: '', idVisitante: '', fecha: '', hora: '', idEstadio: '' }
 
 const EMPTY_STAT_ROW = { puntos: '0', rebotes: '0', asistencias: '0', robos: '0', tapones: '0', perdidas: '0', faltas: '0' }
 
@@ -94,6 +95,7 @@ export function AdminPartidos() {
   useDocumentTitle('Partidos | Admin')
   const [partidos, setPartidos] = useState([])
   const [ligas, setLigas] = useState([])
+  const [estadios, setEstadios] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -133,10 +135,11 @@ export function AdminPartidos() {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    Promise.all([getPartidos(), getLigas()])
-      .then(([parts, ls]) => {
+    Promise.all([getPartidos(), getLigas(), getEstadios()])
+      .then(([parts, ls, ests]) => {
         setPartidos(parts)
         setLigas(ls)
+        setEstadios(ests)
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
@@ -178,7 +181,7 @@ export function AdminPartidos() {
       idVisitante: String(partido.idVisitante),
       fecha: partido.fecha,
       hora: formatHora(partido.hora),
-      lugar: partido.lugar,
+      idEstadio: String(partido.idEstadio),
     })
     setFormError(null)
     setDialogOpen(true)
@@ -192,8 +195,8 @@ export function AdminPartidos() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const { idLiga, idLocal, idVisitante, fecha, hora, lugar } = form
-    if (!idLiga || !idLocal || !idVisitante || !fecha || !hora || !lugar.trim()) {
+    const { idLiga, idLocal, idVisitante, fecha, hora, idEstadio } = form
+    if (!idLiga || !idLocal || !idVisitante || !fecha || !hora || !idEstadio) {
       setFormError('Completá todos los campos.')
       return
     }
@@ -208,7 +211,7 @@ export function AdminPartidos() {
         const actualizado = await updatePartido(editing.idPartido, {
           fecha,
           hora: hora.slice(0, 5),
-          lugar: lugar.trim(),
+          idEstadio: Number(idEstadio),
           idLocal: Number(idLocal),
           idVisitante: Number(idVisitante),
         })
@@ -219,7 +222,7 @@ export function AdminPartidos() {
           idLiga: Number(idLiga),
           fecha,
           hora: hora.slice(0, 5),
-          lugar: lugar.trim(),
+          idEstadio: Number(idEstadio),
           idLocal: Number(idLocal),
           idVisitante: Number(idVisitante),
         })
@@ -460,7 +463,7 @@ export function AdminPartidos() {
                 <TableHead>Partido</TableHead>
                 <TableHead className="text-center">Resultado</TableHead>
                 <TableHead className="hidden md:table-cell">Liga</TableHead>
-                <TableHead className="hidden lg:table-cell">Lugar</TableHead>
+                <TableHead className="hidden lg:table-cell">Estadio</TableHead>
                 <TableHead className="w-16 text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -583,7 +586,7 @@ export function AdminPartidos() {
                       <TableCell className="hidden lg:table-cell text-muted-foreground text-sm">
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="size-3.5" />
-                          {partido.lugar}
+                          {partido.Estadio?.nombre}
                         </span>
                       </TableCell>
                       <TableCell className="text-right">
@@ -727,15 +730,23 @@ export function AdminPartidos() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="lugar">Lugar</Label>
-              <Input
-                id="lugar"
-                value={form.lugar}
-                onChange={e => setForm(f => ({ ...f, lugar: e.target.value }))}
-                placeholder="Ej: Estadio Obras Sanitarias"
-                maxLength={255}
+              <Label>Estadio</Label>
+              <Select
+                value={form.idEstadio}
+                onValueChange={v => setForm(f => ({ ...f, idEstadio: v }))}
                 disabled={saving}
-              />
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Elegí un estadio" />
+                </SelectTrigger>
+                <SelectContent>
+                  {estadios.map(e => (
+                    <SelectItem key={e.idEstadio} value={String(e.idEstadio)}>
+                      {e.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {formError && (

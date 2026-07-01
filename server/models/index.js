@@ -46,6 +46,10 @@ Partido.belongsTo(Equipo, { foreignKey: 'idLocal', as: 'equipoLocal' });
 Equipo.hasMany(Partido, { foreignKey: 'idVisitante', as: 'partidosVisitante', onDelete: 'RESTRICT' });
 Partido.belongsTo(Equipo, { foreignKey: 'idVisitante', as: 'equipoVisitante' });
 
+// Estadio 1:N Partido (ON DELETE RESTRICT — no se puede borrar un estadio con partidos)
+Estadio.hasMany(Partido, { foreignKey: 'idEstadio', onDelete: 'RESTRICT' });
+Partido.belongsTo(Estadio, { foreignKey: 'idEstadio' });
+
 // Temporada 1:N Liga (ON DELETE RESTRICT — no se puede borrar una temporada con ligas)
 Temporada.hasMany(Liga, { foreignKey: 'idTemporada', onDelete: 'RESTRICT' });
 Liga.belongsTo(Temporada, { foreignKey: 'idTemporada' });
