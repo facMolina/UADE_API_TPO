@@ -266,6 +266,7 @@ const clonar = async (req, res) => {
           idLiga: nuevaLiga.idLiga,
           idJugador: p.idJugador,
           idEquipo: p.idEquipo,
+          numero: p.numero,
         })),
         { transaction: t },
       );

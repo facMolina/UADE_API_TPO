@@ -27,7 +27,7 @@ export function EquipoDetalle() {
         let plantel = []
         if (part) {
           const entries = await getPlantel(part.idLiga)
-          plantel = entries.filter(e => e.idEquipo === Number(id)).map(e => e.Jugador)
+          plantel = entries.filter(e => e.idEquipo === Number(id)).map(e => ({ ...e.Jugador, numero: e.numero }))
         }
         setTeam(data)
         setStats(part)
@@ -142,9 +142,11 @@ export function EquipoDetalle() {
                   >
                     <div>
                       <p className="font-bold text-[#fafafa]">{jugador.nombre} {jugador.apellido}</p>
-                      <p className="text-xs font-medium text-[#a1a1aa] mt-1">{jugador.categoria} {jugador.posicion ? `• ${jugador.posicion}` : ''}</p>
+                      {jugador.posicion && (
+                        <p className="text-xs font-medium text-[#a1a1aa] mt-1">{jugador.posicion}</p>
+                      )}
                     </div>
-                    {jugador.numero && (
+                    {jugador.numero != null && (
                       <div className="w-10 h-10 rounded-full bg-[#27272a] border border-[#3f3f46] flex items-center justify-center font-bold text-[#fafafa] shrink-0">
                         {jugador.numero}
                       </div>

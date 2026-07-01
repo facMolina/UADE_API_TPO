@@ -15,9 +15,17 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.STRING,
     allowNull: false,
   },
-  categoria: {
-    type: DataTypes.STRING,
-    allowNull: false,
+  fechaNacimiento: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+  },
+  altura: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
+  posicion: {
+    type: DataTypes.ENUM('Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot'),
+    allowNull: true,
   },
   torneosJugados: {
     type: DataTypes.INTEGER,

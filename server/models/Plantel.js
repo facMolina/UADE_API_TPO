@@ -31,6 +31,10 @@ const Plantel = sequelize.define('Plantel', {
       key: 'idEquipo',
     },
   },
+  numero: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+  },
 }, {
   tableName: 'plantel',
   timestamps: false,
