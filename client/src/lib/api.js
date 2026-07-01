@@ -116,8 +116,9 @@ export async function login(usuario, password) {
 
 // --- Ligas ---
 
-export async function getLigas() {
-  return fetchPublic('/ligas')
+export async function getLigas(idCategoria) {
+  const query = idCategoria ? `?idCategoria=${idCategoria}` : ''
+  return fetchPublic(`/ligas${query}`)
 }
 
 export async function getLigaById(id) {

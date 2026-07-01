@@ -1,7 +1,7 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Partido, Equipo, Liga, Participacion } = require('../models');
+const { Partido, Equipo, Liga, Participacion, Temporada, Categoria } = require('../models');
 
 const partidoQuerySchema = z.object({
   estado: z.enum(['pendiente', 'jugado']).optional(),
@@ -31,10 +31,19 @@ const resultadoSchema = z.object({
   puntosVisitante: z.number().int().min(0, { message: 'puntosVisitante debe ser >= 0' }).max(999),
 }).strict();
 
+const includeLiga = {
+  model: Liga,
+  attributes: ['idLiga', 'nombre', 'estado'],
+  include: [
+    { model: Temporada, attributes: ['idTemporada', 'nombre'] },
+    { model: Categoria, as: 'Categoria', attributes: ['idCategoria', 'nombre'] },
+  ],
+};
+
 const include = [
   { model: Equipo, as: 'equipoLocal', attributes: ['idEquipo', 'nombre'] },
   { model: Equipo, as: 'equipoVisitante', attributes: ['idEquipo', 'nombre'] },
-  { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+  includeLiga,
 ];
 
 const getAll = async (req, res) => {
@@ -324,7 +333,7 @@ const cargarResultado = async (req, res) => {
 
     const partidoFinal = await Partido.findByPk(partido.idPartido, {
       include: [
-        { model: Liga, attributes: ['idLiga', 'nombre', 'temporada'] },
+        includeLiga,
         {
           model: Equipo,
           as: 'equipoLocal',

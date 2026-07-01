@@ -12,7 +12,7 @@ import {
   Flag,
   Settings2,
 } from 'lucide-react'
-import { getLigas, createLiga, updateLiga, deleteLiga, clonarLiga, finalizarLiga } from '@/lib/api'
+import { getLigas, createLiga, updateLiga, deleteLiga, clonarLiga, finalizarLiga, getTemporadas, getCategorias } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,6 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Dialog,
   DialogContent,
@@ -57,7 +64,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 
-const EMPTY_FORM = { nombre: '', temporada: '', descripcion: '' }
+const EMPTY_FORM = { nombre: '', idTemporada: '', idCategoria: '', descripcion: '' }
 
 export function EstadoLigaBadge({ estado }) {
   return estado === 'activa' ? (
@@ -71,6 +78,8 @@ export function AdminLigas() {
   useDocumentTitle('Ligas | Admin')
   const navigate = useNavigate()
   const [ligas, setLigas] = useState([])
+  const [temporadas, setTemporadas] = useState([])
+  const [categorias, setCategorias] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -90,22 +99,39 @@ export function AdminLigas() {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    getLigas()
-      .then(setLigas)
+    Promise.all([getLigas(), getTemporadas(), getCategorias()])
+      .then(([ligasData, temporadasData, categoriasData]) => {
+        setLigas(ligasData)
+        setTemporadas(temporadasData)
+        setCategorias(categoriasData)
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
   }, [])
 
   useEffect(() => { load() }, [load])
 
+  // Combos (temporada, categoría) ya usados por otra liga; deshabilitados en el form salvo el propio.
+  const combosTomados = (idLigaExcluida) =>
+    new Set(
+      ligas
+        .filter(l => l.idLiga !== idLigaExcluida)
+        .map(l => `${l.idTemporada}-${l.idCategoria}`),
+    )
+
   const openDialog = (mode, liga = null) => {
     setDialogMode(mode)
     setTarget(liga)
     setFormError(null)
     if (mode === 'edit') {
-      setForm({ nombre: liga.nombre, temporada: liga.temporada, descripcion: liga.descripcion || '' })
+      setForm({
+        nombre: liga.nombre,
+        idTemporada: String(liga.idTemporada),
+        idCategoria: String(liga.idCategoria),
+        descripcion: liga.descripcion || '',
+      })
     } else if (mode === 'clone') {
-      setForm({ nombre: `${liga.nombre} (nueva edición)`, temporada: '', descripcion: liga.descripcion || '' })
+      setForm({ nombre: `${liga.nombre} (nueva edición)`, idTemporada: '', idCategoria: '', descripcion: liga.descripcion || '' })
     } else {
       setForm(EMPTY_FORM)
     }
@@ -117,14 +143,15 @@ export function AdminLigas() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (!form.nombre.trim() || !form.idTemporada || !form.idCategoria) {
+      setFormError('Completá nombre, temporada y categoría.')
+      return
+    }
     const data = {
       nombre: form.nombre.trim(),
-      temporada: form.temporada.trim(),
+      idTemporada: Number(form.idTemporada),
+      idCategoria: Number(form.idCategoria),
       descripcion: form.descripcion.trim() || null,
-    }
-    if (!data.nombre || !data.temporada) {
-      setFormError('Completá nombre y temporada.')
-      return
     }
     setFormError(null)
     setSaving(true)
@@ -223,6 +250,7 @@ export function AdminLigas() {
               <TableRow>
                 <TableHead>Liga</TableHead>
                 <TableHead>Temporada</TableHead>
+                <TableHead>Categoría</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="hidden md:table-cell">Descripción</TableHead>
                 <TableHead className="w-16 text-right">Acciones</TableHead>
@@ -234,6 +262,7 @@ export function AdminLigas() {
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                     <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-16" /></TableCell>
                     <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
                     <TableCell className="hidden md:table-cell"><Skeleton className="h-4 w-52" /></TableCell>
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
@@ -241,7 +270,7 @@ export function AdminLigas() {
                 ))
               ) : ligas.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="p-0">
+                  <TableCell colSpan={6} className="p-0">
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><Trophy /></EmptyMedia>
@@ -280,13 +309,15 @@ export function AdminLigas() {
                           {liga.nombre}
                         </span>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{liga.temporada}</TableCell>
+                      <TableCell className="text-muted-foreground">{liga.Temporada?.nombre}</TableCell>
+                      <TableCell className="text-muted-foreground">{liga.Categoria?.nombre}</TableCell>
                       <TableCell><EstadoLigaBadge estado={liga.estado} /></TableCell>
                       <TableCell className="hidden md:table-cell text-muted-foreground max-w-xs truncate">
                         {liga.descripcion || '—'}
                       </TableCell>
                       <TableCell className="text-right" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                         <DropdownMenu>
+
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon-sm" aria-label={`Acciones de ${liga.nombre}`}>
                             <MoreHorizontal />
@@ -350,16 +381,49 @@ export function AdminLigas() {
                 disabled={saving}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="temporada">Temporada</Label>
-              <Input
-                id="temporada"
-                value={form.temporada}
-                onChange={e => setForm(f => ({ ...f, temporada: e.target.value }))}
-                placeholder="Ej: 2026"
-                maxLength={100}
-                disabled={saving}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Temporada</Label>
+                <Select
+                  value={form.idTemporada}
+                  onValueChange={v => setForm(f => ({ ...f, idTemporada: v }))}
+                  disabled={saving}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Elegí una temporada" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {temporadas.map(t => (
+                      <SelectItem key={t.idTemporada} value={String(t.idTemporada)}>
+                        {t.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Categoría</Label>
+                <Select
+                  value={form.idCategoria}
+                  onValueChange={v => setForm(f => ({ ...f, idCategoria: v }))}
+                  disabled={saving}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Elegí una categoría" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categorias.map(c => {
+                      const tomado = form.idTemporada &&
+                        combosTomados(dialogMode === 'edit' ? target?.idLiga : null).has(`${form.idTemporada}-${c.idCategoria}`)
+                      return (
+                        <SelectItem key={c.idCategoria} value={String(c.idCategoria)} disabled={tomado}>
+                          {c.nombre}{tomado ? ' (ya tiene liga)' : ''}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="descripcion">Descripción (opcional)</Label>

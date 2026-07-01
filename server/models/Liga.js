@@ -11,8 +11,12 @@ const Liga = sequelize.define('Liga', {
     type: DataTypes.STRING,
     allowNull: false,
   },
-  temporada: {
-    type: DataTypes.STRING,
+  idTemporada: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+  },
+  idCategoria: {
+    type: DataTypes.INTEGER,
     allowNull: false,
   },
   descripcion: {
@@ -27,6 +31,9 @@ const Liga = sequelize.define('Liga', {
 }, {
   tableName: 'ligas',
   timestamps: true,
+  indexes: [
+    { unique: true, fields: ['idTemporada', 'idCategoria'] },
+  ],
 });
 
 module.exports = Liga;

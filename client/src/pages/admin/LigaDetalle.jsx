@@ -319,7 +319,7 @@ export function AdminLigaDetalle() {
         )}
         {!loading && (
           <p className="text-muted-foreground mt-1">
-            Temporada {liga.temporada}
+            Temporada {liga.Temporada?.nombre} · {liga.Categoria?.nombre}
             {liga.descripcion ? ` · ${liga.descripcion}` : ''}
           </p>
         )}

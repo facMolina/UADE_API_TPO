@@ -15,7 +15,7 @@ const jugadorUpdateSchema = z.object({
 
 const getAll = async (req, res) => {
   try {
-    const { sort, order, equipo, temporada, categoria } = req.query;
+    const { sort, order, equipo, categoria } = req.query;
 
     const where = {};
     if (categoria) {
@@ -29,15 +29,17 @@ const getAll = async (req, res) => {
     // Build Plantel include with optional filters
     const plantelInclude = {
       model: Plantel,
-      required: !!(equipo || temporada),
+      required: !!equipo,
       include: [],
     };
 
+    // Nota: en feat/71 Liga pasó a FK (idTemporada); ya no existe la columna
+    // string `temporada`, así que el filtro por temporada por nombre se retira
+    // acá (vuelve como filtro por FK más arriba en el stack del epic).
     const ligaInclude = {
       model: Liga,
-      attributes: ['idLiga', 'nombre', 'temporada', 'estado'],
+      attributes: ['idLiga', 'nombre', 'estado'],
     };
-    if (temporada) ligaInclude.where = { temporada };
 
     const equipoInclude = {
       model: Equipo,
@@ -78,7 +80,7 @@ const getById = async (req, res) => {
         {
           model: Plantel,
           include: [
-            { model: Liga, attributes: ['idLiga', 'nombre', 'temporada', 'estado'] },
+            { model: Liga, attributes: ['idLiga', 'nombre', 'estado'] },
             { model: Equipo, attributes: ['idEquipo', 'nombre'] },
           ],
         },

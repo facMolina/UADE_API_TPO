@@ -1,29 +1,64 @@
 const { z } = require('zod');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
-const { Liga, Participacion, Plantel, Equipo, Jugador, Partido } = require('../models');
+const { Liga, Participacion, Plantel, Equipo, Jugador, Partido, Temporada, Categoria } = require('../models');
 
 const ligaCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
-  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100),
+  idTemporada: z.number().int().positive({ message: 'La temporada es requerida' }),
+  idCategoria: z.number().int().positive({ message: 'La categoría es requerida' }),
   descripcion: z.string().max(1000).nullable().optional(),
 }).strict();
 
 const ligaUpdateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255).optional(),
-  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100).optional(),
+  idTemporada: z.number().int().positive().optional(),
+  idCategoria: z.number().int().positive().optional(),
   descripcion: z.string().max(1000).nullable().optional(),
 }).strict();
 
 const clonarSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(255),
-  temporada: z.string().min(1, { message: 'La temporada es requerida' }).max(100),
+  idTemporada: z.number().int().positive({ message: 'La temporada es requerida' }),
+  idCategoria: z.number().int().positive({ message: 'La categoría es requerida' }),
   descripcion: z.string().max(1000).nullable().optional(),
 }).strict();
 
+const INCLUDE_CATALOGOS = [
+  { model: Temporada, attributes: ['idTemporada', 'nombre'] },
+  { model: Categoria, as: 'Categoria', attributes: ['idCategoria', 'nombre'] },
+];
+
+// Verifica que la combinación (idTemporada, idCategoria) exista y no esté tomada
+// por otra liga. Devuelve un mensaje de error o null si todo está OK.
+const validarCombo = async (idTemporada, idCategoria, idLigaExcluida = null) => {
+  const [temporada, categoria] = await Promise.all([
+    Temporada.findByPk(idTemporada),
+    Categoria.findByPk(idCategoria),
+  ]);
+  if (!temporada) return { status: 404, error: 'Temporada no encontrada' };
+  if (!categoria) return { status: 404, error: 'Categoría no encontrada' };
+
+  const where = { idTemporada, idCategoria };
+  if (idLigaExcluida) where.idLiga = { [Op.ne]: idLigaExcluida };
+  const tomada = await Liga.findOne({ where });
+  if (tomada) {
+    return { status: 409, error: 'Ya existe una liga para esa temporada y categoría' };
+  }
+  return null;
+};
+
 const getAll = async (req, res) => {
   try {
-    const ligas = await Liga.findAll();
+    const where = {};
+    if (req.query.idCategoria !== undefined) {
+      const idCategoria = Number(req.query.idCategoria);
+      if (!Number.isInteger(idCategoria) || idCategoria <= 0) {
+        return res.status(400).json({ error: 'idCategoria inválido' });
+      }
+      where.idCategoria = idCategoria;
+    }
+    const ligas = await Liga.findAll({ where, include: INCLUDE_CATALOGOS });
     res.json(ligas);
   } catch (error) {
     console.error('Error al obtener ligas:', error);
@@ -37,7 +72,10 @@ const getActiva = async (req, res) => {
   try {
     const ligas = await Liga.findAll({
       where: { estado: 'activa' },
-      include: [{ model: Participacion, attributes: ['idEquipo'] }],
+      include: [
+        { model: Participacion, attributes: ['idEquipo'] },
+        ...INCLUDE_CATALOGOS,
+      ],
     });
     if (ligas.length === 0) {
       return res.status(404).json({ error: 'No hay ligas activas' });
@@ -53,7 +91,7 @@ const getActiva = async (req, res) => {
 
 const getById = async (req, res) => {
   try {
-    const liga = await Liga.findByPk(req.params.id);
+    const liga = await Liga.findByPk(req.params.id, { include: INCLUDE_CATALOGOS });
     if (!liga) {
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
@@ -71,9 +109,13 @@ const create = async (req, res) => {
   }
 
   try {
+    const comboError = await validarCombo(validation.data.idTemporada, validation.data.idCategoria);
+    if (comboError) {
+      return res.status(comboError.status).json({ error: comboError.error });
+    }
     // estado siempre comienza como 'activa'; no se expone al admin en el body
     const liga = await Liga.create({ ...validation.data, estado: 'activa' });
-    res.status(201).json(liga);
+    res.status(201).json(await Liga.findByPk(liga.idLiga, { include: INCLUDE_CATALOGOS }));
   } catch (error) {
     console.error('Error al crear liga:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -95,8 +137,16 @@ const update = async (req, res) => {
     if (!liga) {
       return res.status(404).json({ error: 'Liga no encontrada' });
     }
+    if (validation.data.idTemporada !== undefined || validation.data.idCategoria !== undefined) {
+      const idTemporada = validation.data.idTemporada ?? liga.idTemporada;
+      const idCategoria = validation.data.idCategoria ?? liga.idCategoria;
+      const comboError = await validarCombo(idTemporada, idCategoria, liga.idLiga);
+      if (comboError) {
+        return res.status(comboError.status).json({ error: comboError.error });
+      }
+    }
     await liga.update(validation.data);
-    res.json(liga);
+    res.json(await Liga.findByPk(liga.idLiga, { include: INCLUDE_CATALOGOS }));
   } catch (error) {
     console.error('Error al actualizar liga:', error);
     res.status(500).json({ error: 'Error interno del servidor' });
@@ -139,6 +189,11 @@ const clonar = async (req, res) => {
     const ligaOrigen = await Liga.findByPk(idOrigen);
     if (!ligaOrigen) {
       return res.status(404).json({ error: 'Liga origen no encontrada' });
+    }
+
+    const comboError = await validarCombo(validation.data.idTemporada, validation.data.idCategoria);
+    if (comboError) {
+      return res.status(comboError.status).json({ error: comboError.error });
     }
 
     // TX abierta antes de las validaciones críticas: con MySQL REPEATABLE READ
@@ -220,10 +275,13 @@ const clonar = async (req, res) => {
     t = null;
 
     const resultado = await Liga.findByPk(nuevaLiga.idLiga, {
-      include: [{
-        model: Participacion,
-        include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
-      }],
+      include: [
+        {
+          model: Participacion,
+          include: [{ model: Equipo, attributes: ['idEquipo', 'nombre'] }],
+        },
+        ...INCLUDE_CATALOGOS,
+      ],
     });
     res.status(201).json(resultado);
   } catch (error) {
@@ -380,7 +438,7 @@ const finalizar = async (req, res) => {
 
     const ganador = participaciones.find((p) => p.idEquipo === idGanador);
     res.json({
-      liga: await Liga.findByPk(idLiga),
+      liga: await Liga.findByPk(idLiga, { include: INCLUDE_CATALOGOS }),
       ganador: ganador ? { idEquipo: ganador.idEquipo, nombre: ganador.Equipo?.nombre } : null,
       jugadoresActualizados: idsTodos.length,
       jugadoresGanadores: idsGanadores.length,
