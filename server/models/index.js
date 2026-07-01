@@ -49,6 +49,15 @@ Partido.belongsTo(Equipo, { foreignKey: 'idVisitante', as: 'equipoVisitante' });
 Estadio.hasMany(Partido, { foreignKey: 'idEstadio', onDelete: 'RESTRICT' });
 Partido.belongsTo(Estadio, { foreignKey: 'idEstadio' });
 
+// Temporada 1:N Liga (ON DELETE RESTRICT — no se puede borrar una temporada con ligas)
+Temporada.hasMany(Liga, { foreignKey: 'idTemporada', onDelete: 'RESTRICT' });
+Liga.belongsTo(Temporada, { foreignKey: 'idTemporada' });
+
+// Categoria 1:N Liga (ON DELETE RESTRICT — no se puede borrar una categoria con ligas)
+// alias explícito: el default de Sequelize singulariza "Categoria" -> "Categorium" (regla latina -ia/-ium)
+Categoria.hasMany(Liga, { foreignKey: 'idCategoria', as: 'ligas', onDelete: 'RESTRICT' });
+Liga.belongsTo(Categoria, { foreignKey: 'idCategoria', as: 'Categoria' });
+
 module.exports = {
   Liga,
   Usuario,

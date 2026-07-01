@@ -116,8 +116,9 @@ export async function login(usuario, password) {
 
 // --- Ligas ---
 
-export async function getLigas() {
-  return fetchPublic('/ligas')
+export async function getLigas(idCategoria) {
+  const query = idCategoria ? `?idCategoria=${idCategoria}` : ''
+  return fetchPublic(`/ligas${query}`)
 }
 
 export async function getLigaById(id) {
@@ -222,8 +223,17 @@ export async function deleteEquipo(id) {
 
 // --- Jugadores ---
 
-export async function getJugadores() {
-  return fetchPublic('/jugadores')
+export async function getJugadores(filters) {
+  const params = new URLSearchParams()
+  if (filters) {
+    if (filters.sort) params.append('sort', filters.sort)
+    if (filters.order) params.append('order', filters.order)
+    if (filters.equipo) params.append('equipo', filters.equipo)
+    if (filters.temporada) params.append('temporada', filters.temporada)
+    if (filters.categoria) params.append('categoria', filters.categoria)
+  }
+  const qs = params.toString()
+  return fetchPublic('/jugadores' + (qs ? '?' + qs : ''))
 }
 
 export async function getJugadorById(id) {
@@ -330,4 +340,8 @@ export async function updateEstadio(id, data) {
 
 export async function deleteEstadio(id) {
   return fetchProtected(`/estadios/${id}`, { method: 'DELETE' })
+}
+
+export async function generarFixture(id) {
+  return fetchProtected(`/ligas/${id}/fixture`, { method: 'POST' })
 }

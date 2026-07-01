@@ -44,7 +44,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 
-const EMPTY_FORM = { nombre: '' }
+const EMPTY_FORM = { nombre: '', anio: '' }
 
 export function AdminTemporadas() {
   useDocumentTitle('Temporadas | Admin')
@@ -82,7 +82,7 @@ export function AdminTemporadas() {
 
   const openEdit = (temporada) => {
     setEditing(temporada)
-    setForm({ nombre: temporada.nombre })
+    setForm({ nombre: temporada.nombre, anio: temporada.anio != null ? String(temporada.anio) : '' })
     setFormError(null)
     setDialogOpen(true)
   }
@@ -94,15 +94,16 @@ export function AdminTemporadas() {
       setFormError('Completá el nombre de la temporada.')
       return
     }
+    const payload = { nombre, anio: form.anio ? Number(form.anio) : null }
     setFormError(null)
     setSaving(true)
     try {
       if (editing) {
-        const actualizada = await updateTemporada(editing.idTemporada, { nombre })
+        const actualizada = await updateTemporada(editing.idTemporada, payload)
         setTemporadas(prev => prev.map(t => t.idTemporada === editing.idTemporada ? { ...t, ...actualizada } : t))
         toast.success(`Temporada "${nombre}" actualizada`)
       } else {
-        const creada = await createTemporada({ nombre })
+        const creada = await createTemporada(payload)
         setTemporadas(prev => [...prev, creada])
         toast.success(`Temporada "${nombre}" creada`)
       }
@@ -165,6 +166,7 @@ export function AdminTemporadas() {
             <TableHeader>
               <TableRow>
                 <TableHead>Temporada</TableHead>
+                <TableHead className="text-center">Año</TableHead>
                 <TableHead className="w-16 text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -173,12 +175,13 @@ export function AdminTemporadas() {
                 Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
                     <TableCell><Skeleton className="h-4 w-36" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-10 mx-auto" /></TableCell>
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
                   </TableRow>
                 ))
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={2} className="p-0">
+                  <TableCell colSpan={3} className="p-0">
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><CalendarRange /></EmptyMedia>
@@ -204,6 +207,7 @@ export function AdminTemporadas() {
                 filtered.map(temporada => (
                   <TableRow key={temporada.idTemporada}>
                     <TableCell className="font-medium">{temporada.nombre}</TableCell>
+                    <TableCell className="text-center text-muted-foreground tabular-nums">{temporada.anio ?? '—'}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -255,11 +259,25 @@ export function AdminTemporadas() {
                 id="nombre"
                 value={form.nombre}
                 onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
-                placeholder="Ej: 2026"
+                placeholder="Ej: 1C 2026"
                 maxLength={100}
                 autoFocus
                 disabled={saving}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="anio">Año</Label>
+              <Input
+                id="anio"
+                type="number"
+                min={1900}
+                max={2200}
+                value={form.anio}
+                onChange={e => setForm(f => ({ ...f, anio: e.target.value }))}
+                placeholder="Ej: 2026"
+                disabled={saving}
+              />
+              <p className="text-xs text-muted-foreground">Se usa para ordenar cronológicamente (el nombre puede ser texto libre).</p>
             </div>
             {formError && (
               <Badge variant="destructive" className="whitespace-normal text-left h-auto py-1.5">

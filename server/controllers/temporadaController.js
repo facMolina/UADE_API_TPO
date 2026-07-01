@@ -4,15 +4,17 @@ const { Temporada } = require('../models');
 
 const temporadaCreateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(100),
+  anio: z.number().int().min(1900, { message: 'Año inválido' }).max(2200, { message: 'Año inválido' }).nullable().optional(),
 }).strict();
 
 const temporadaUpdateSchema = z.object({
   nombre: z.string().min(1, { message: 'El nombre es requerido' }).max(100).optional(),
+  anio: z.number().int().min(1900, { message: 'Año inválido' }).max(2200, { message: 'Año inválido' }).nullable().optional(),
 }).strict();
 
 const getAll = async (req, res) => {
   try {
-    const temporadas = await Temporada.findAll({ order: [['nombre', 'ASC']] });
+    const temporadas = await Temporada.findAll({ order: [['anio', 'DESC'], ['nombre', 'ASC']] });
     res.json(temporadas);
   } catch (error) {
     console.error('Error al obtener temporadas:', error);
