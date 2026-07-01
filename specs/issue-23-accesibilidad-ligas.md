@@ -2,7 +2,7 @@
 
 **Rama de Feature**: `spec/issue-23`  
 **Creado**: 2026-06-19  
-**Estado**: Borrador  
+**Estado**: Terminada  
 **Entrada**: Descripcion del usuario: "Las filas clickeables carecen de `tabIndex={0}`, `role=\"button\"` y `onKeyDown`, impidiendo a usuarios de lectores de pantalla y teclado interactuar con ellas."
 
 ## Escenarios de Usuario y Pruebas *(obligatorio)*
