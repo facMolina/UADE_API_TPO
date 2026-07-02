@@ -520,7 +520,7 @@ const revertirResultado = async (req, res) => {
       return res.status(404).json({ error: 'Partido no encontrado' });
     }
 
-    if (partido.puntosLocal === null) {
+    if (partido.puntosLocal === null || partido.puntosVisitante === null) {
       await t.rollback();
       t = null;
       return res.status(400).json({ error: 'El partido no tiene resultado cargado' });
@@ -602,6 +602,7 @@ const revertirResultado = async (req, res) => {
       }, { transaction: t });
     }
 
+    await EstadisticaJugadorPartido.destroy({ where: { idPartido: partido.idPartido }, transaction: t });
     await partido.update({ puntosLocal: null, puntosVisitante: null }, { transaction: t });
 
     await t.commit();
