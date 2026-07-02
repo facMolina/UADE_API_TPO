@@ -1,23 +1,46 @@
-flowchart LR
+flowchart TB
+    classDef entity fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#000
+    classDef rel fill:#fff8e1,stroke:#f57c00,stroke-width:2px,color:#000
+
+    TEMPORADA[Temporada]:::entity
+    CATEGORIA[Categoria]:::entity
+    ESTADIO[Estadio]:::entity
     LIGA[Liga]:::entity
     EQUIPO[Equipo]:::entity
     JUGADOR[Jugador]:::entity
     PARTIDO[Partido]:::entity
     USUARIO[Usuario]:::entity
 
-    R1{tiene}:::rel
-    R2{se compone por}:::rel
-    R3{juega como Local}:::rel
-    R4{juega como Visitante}:::rel
+    R_TEMP{tiene}:::rel
+    R_CAT{clasifica}:::rel
+    R_JUEGA{se juega en}:::rel
+    R_SEDE{se disputa en}:::rel
+    R_LOCAL{juega como Local}:::rel
+    R_VISIT{juega como Visitante}:::rel
+    R_PART{Participacion}:::rel
+    R_PLAN{Plantel}:::rel
+    R_STAT{Estadistica}:::rel
 
-    LIGA -- "1" --- R1
-    R1 -- "N" --- EQUIPO
-    EQUIPO -- "1" --- R2
-    R2 -- "N" --- JUGADOR
-    EQUIPO -- "1" --- R3
-    R3 -- "N" --- PARTIDO
-    EQUIPO -- "1" --- R4
-    R4 -- "N" --- PARTIDO
+    TEMPORADA -- "1" --- R_TEMP
+    R_TEMP -- "N" --- LIGA
+    CATEGORIA -- "1" --- R_CAT
+    R_CAT -- "N" --- LIGA
 
-    classDef entity fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#000
-    classDef rel fill:#fff8e1,stroke:#f57c00,stroke-width:2px,color:#000
+    LIGA -- "1" --- R_JUEGA
+    R_JUEGA -- "N" --- PARTIDO
+    ESTADIO -- "1" --- R_SEDE
+    R_SEDE -- "N" --- PARTIDO
+    EQUIPO -- "1" --- R_LOCAL
+    R_LOCAL -- "N" --- PARTIDO
+    EQUIPO -- "1" --- R_VISIT
+    R_VISIT -- "N" --- PARTIDO
+
+    LIGA -- "N" --- R_PART
+    R_PART -- "M" --- EQUIPO
+
+    LIGA -- "N" --- R_PLAN
+    R_PLAN -- "M" --- JUGADOR
+    R_PLAN -- "1" --- EQUIPO
+
+    PARTIDO -- "N" --- R_STAT
+    R_STAT -- "M" --- JUGADOR

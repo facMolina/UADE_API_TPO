@@ -1,6 +1,6 @@
 # Documentación Técnica — Sistema de Gestión de Liga de Básquet
 
-Esta documentación describe la arquitectura, decisiones técnicas y mecanismos de seguridad implementados en el backend del sistema. El objetivo principal es justificar el diseño para asegurar consistencia, escalabilidad y protección de datos.
+Esta documentación describe la arquitectura, decisiones técnicas y mecanismos de seguridad del sistema. El objetivo es justificar el diseño para asegurar consistencia, escalabilidad y protección de datos. El proyecto es un monorepo full-stack: una API REST (`server/`) y una SPA en React (`client/`). Este documento se centra en el backend; la arquitectura del frontend está documentada en [`client/README.md`](client/README.md).
 
 ---
 
@@ -20,62 +20,85 @@ Cada solicitud entrante atraviesa la cadena de **routing → middleware → cont
 
 ## 2. Seguridad y Autenticación
 
-El sistema restringe el acceso a las funciones administrativas mediante autenticación sin estado y criptografía. Las rutas de lectura (`GET`) sobre los recursos de catálogo son públicas; las operaciones de escritura (`POST`, `PUT`, `DELETE`) requieren un token JWT válido.
+El sistema restringe el acceso a las funciones administrativas mediante autenticación sin estado y criptografía. Las rutas de lectura (`GET`) sobre los recursos son públicas; las operaciones de escritura (`POST`, `PUT`, `DELETE`) requieren un token JWT válido.
 
 ### Stack Tecnológico
 
 - **Express.js**: provee el enrutamiento HTTP y la ejecución en cadena de middlewares.
-- **Zod**: implementa validación estricta de esquemas en tiempo de ejecución. Esta validación sanitiza los payloads de entrada y mitiga vulnerabilidades por inyección de datos malformados antes de alcanzar los controladores.
-- **Sequelize**: actúa como mapeador objeto-relacional frente a la base de datos MySQL. Abstrae las sentencias de consulta y previene ataques de inyección SQL de forma nativa mediante el uso interno de consultas parametrizadas.
+- **Zod**: implementa validación estricta de esquemas en tiempo de ejecución. Todos los schemas usan `.strict()`, lo que sanitiza los payloads de entrada y mitiga vulnerabilidades por inyección de datos malformados antes de alcanzar los controladores.
+- **Sequelize**: actúa como mapeador objeto-relacional frente a MySQL. Abstrae las consultas y previene inyección SQL de forma nativa mediante consultas parametrizadas.
 - **mysql2**: driver utilizado por Sequelize para comunicarse con la instancia MySQL.
 - **Bcryptjs y JWT**: gestionan el cifrado de credenciales y la autorización.
-- **CORS**: middleware que aplica una lista blanca de orígenes permitidos, configurable mediante la variable `CORS_ORIGIN`.
-- **express-rate-limit**: limita los intentos de autenticación contra el endpoint de login para mitigar ataques de fuerza bruta.
+- **CORS**: middleware que aplica una lista blanca de orígenes permitidos, configurable mediante `CORS_ORIGIN`.
+- **express-rate-limit**: aplica límites de tasa (globales y sobre el login) para mitigar abuso y ataques de fuerza bruta.
 - **dotenv**: carga las variables de entorno definidas en el archivo `.env`.
 
 ### Tratamiento de Credenciales
 
-Para evitar el almacenamiento de contraseñas en texto plano, se emplea la biblioteca **Bcryptjs** para generar un hash irreversible por cada contraseña. El algoritmo incorpora internamente un **salt**, un valor aleatorio único añadido antes de calcular el hash. La inclusión del salt mitiga ataques de precomputación mediante tablas rainbow y ataques de diccionario. Durante la autenticación, la función comparativa verifica el ingreso contra el hash almacenado incorporando protección contra ataques de tiempo.
+Para evitar el almacenamiento de contraseñas en texto plano, se emplea **Bcryptjs** para generar un hash irreversible por cada contraseña, con un **salt** aleatorio único por credencial. La inclusión del salt mitiga ataques de precomputación (rainbow tables) y de diccionario. Durante la autenticación, la función comparativa verifica el ingreso contra el hash almacenado incorporando protección contra ataques de tiempo.
 
 ### Flujo JSON Web Tokens
 
-La gestión de sesiones emplea arquitectura **stateless** mediante JWT. Esto elimina la necesidad de almacenar el estado de la sesión en la memoria del servidor o en bases de datos externas de caché. Este enfoque reduce el consumo de recursos y facilita la escalabilidad horizontal.
+La gestión de sesiones emplea arquitectura **stateless** mediante JWT, lo que elimina la necesidad de almacenar el estado de la sesión en el servidor y facilita la escalabilidad horizontal.
 
-- **Generación**: tras la validación de credenciales, el servidor emite un token firmado digitalmente con una clave privada. El token incluye una fecha de expiración estricta de **12 horas** para acotar la ventana de vulnerabilidad ante un posible robo del mismo.
-- **Validación**: el middleware de autenticación intercepta las solicitudes a endpoints protegidos. Requiere la presencia de la cabecera `Authorization` bajo el estándar **RFC 6750** con el esquema `Bearer`.
-- **Verificación**: el servidor recalcula la firma del token utilizando la clave secreta. Si el resultado coincide, se garantiza que el payload no sufrió alteraciones por terceros. El ID del usuario contenido en el token se inyecta en la solicitud para su procesamiento.
+- **Generación**: tras validar credenciales, el servidor emite un token firmado con una clave privada. El token incluye una expiración estricta de **12 horas** para acotar la ventana de vulnerabilidad ante un robo.
+- **Validación**: el middleware de autenticación intercepta las solicitudes a endpoints protegidos. Requiere la cabecera `Authorization` bajo el estándar **RFC 6750** con esquema `Bearer`.
+- **Verificación**: el servidor recalcula la firma con la clave secreta. Si coincide, se garantiza que el payload no fue alterado. El ID del usuario contenido en el token se inyecta en la solicitud.
 
 ### Defensas adicionales
 
-- **Rate limiting en login**: el endpoint `POST /api/auth/login` está protegido por `express-rate-limit` con un máximo de 20 intentos por dirección IP en una ventana de 15 minutos. Los intentos posteriores reciben una respuesta `429 Too Many Requests`.
-- **CORS con whitelist**: solo se aceptan solicitudes provenientes de los orígenes definidos en la variable `CORS_ORIGIN`. Esto limita la exposición de la API ante orígenes no autorizados.
-- **Validación de IDs en rutas**: el middleware `validateId` rechaza cualquier parámetro `:id` que no sea un entero positivo antes de que la solicitud alcance la capa de controlador, reduciendo el espectro de entradas que llegan al ORM.
+- **Rate limiting global**: todas las rutas bajo `/api` están limitadas a **300 solicitudes por IP cada 15 minutos** (`429 Too Many Requests` al excederse).
+- **Rate limiting en login**: el endpoint `POST /api/auth/login` tiene un límite más estricto de **20 intentos por IP cada 15 minutos**.
+- **CORS con whitelist**: solo se aceptan solicitudes de los orígenes definidos en `CORS_ORIGIN`. En desarrollo (`NODE_ENV != production`) se acepta además cualquier `http://localhost:<puerto>` para tolerar puertos alternativos del dev server de Vite.
+- **Validación de IDs en rutas**: el middleware `validateId` rechaza cualquier parámetro `:id` que no sea un entero positivo antes de que la solicitud alcance el controlador.
 
 ---
 
 ## 3. Modelo de Datos y Persistencia
 
-El repositorio de datos reside en MySQL. El esquema relacional aplica restricciones de clave foránea a nivel motor para garantizar la integridad estructural de la información.
+El repositorio de datos reside en MySQL. El esquema modela **ligas por temporada y categoría**, con equipos y jugadores como entidades permanentes que se inscriben en cada liga mediante tablas intermedias. Esto permite que el historial de un equipo o jugador atraviese múltiples temporadas y categorías.
+
+### Entidades
+
+- **Catálogos**: `Temporada` (con `anio` para ordenar cronológicamente), `Categoria` y `Estadio`.
+- **Liga**: pertenece a una temporada y una categoría (combinación única). Tiene `estado` (`activa`/`finalizada`).
+- **Equipo** y **Jugador**: entidades permanentes, sin dependencia directa de una liga.
+- **Partido**: pertenece a una liga y a un estadio, enfrenta a un equipo local y uno visitante, y tiene una `fase` (`liga`, `cuartos`, `semifinal`, `final`).
+- **Tablas intermedias**:
+  - `Participacion` (PK `idLiga`+`idEquipo`): inscribe un equipo en una liga y almacena **sus estadísticas en esa liga** (PG, PE, PP, PJ, puntos a favor/en contra, puntos totales, diferencia).
+  - `Plantel` (PK `idLiga`+`idJugador`): define el equipo y el dorsal de un jugador en una liga.
+  - `EstadisticaJugadorPartido` (PK `idPartido`+`idJugador`): estadísticas individuales por partido (puntos, rebotes, asistencias, robos, tapones, pérdidas, faltas).
+
+> **Decisión de diseño**: mover las estadísticas del equipo desde `Equipo` hacia `Participacion` desacopla al equipo de una liga específica. Un mismo `Equipo` puede competir en varias ligas simultáneamente sin colisión de contadores, y la tabla de posiciones se calcula por liga.
 
 ### Integridad Referencial
 
-- **Liga y Equipos**: relación uno a muchos configurada con la directiva `ON DELETE RESTRICT`. Impide eliminar una liga mientras existan equipos asociados a ella, preservando la coherencia del torneo.
-- **Equipos y Jugadores**: relación uno a muchos configurada con la directiva de eliminación en cascada `ON DELETE SET NULL`. Esta configuración garantiza que, si se elimina un club de la base de datos, los registros de sus jugadores persisten en el sistema en condición de jugadores libres. Así se resguarda el historial individual del deportista.
-- **Equipos y Partidos**: relación uno a muchos (Local y Visitante por separado) configurada con la directiva `ON DELETE RESTRICT`. Esta restricción impone un bloqueo e impide eliminar un equipo que posea registros en la tabla de partidos. La decisión técnica protege la integridad matemática de la tabla de posiciones y previene la corrupción del historial del torneo.
+Las claves foráneas se declaran a nivel motor con directivas `ON DELETE` que preservan la coherencia del torneo:
+
+- **Temporada/Categoria → Liga**: `RESTRICT`. No se puede borrar un catálogo mientras existan ligas que lo referencien.
+- **Liga → Participacion / Plantel**: `CASCADE`. Borrar una liga elimina sus inscripciones y planteles (datos que solo tienen sentido dentro de esa liga).
+- **Equipo → Participacion / Plantel**: `RESTRICT`. No se puede borrar un equipo inscripto o con jugadores en algún plantel.
+- **Jugador → Plantel**: `RESTRICT`. No se puede borrar un jugador que figura en el plantel de alguna liga.
+- **Liga / Estadio → Partido**: `RESTRICT`. No se puede borrar una liga o un estadio con partidos asociados.
+- **Equipo → Partido** (local y visitante): `RESTRICT`. Protege la integridad matemática de la tabla y del historial.
+- **Partido → EstadisticaJugadorPartido**: `CASCADE`. Borrar un partido elimina sus estadísticas individuales.
+- **Jugador → EstadisticaJugadorPartido**: `RESTRICT`.
+
+Estas restricciones se traducen en respuestas `409 Conflict` con mensajes específicos cuando el usuario intenta un borrado bloqueado.
 
 ### Diagramas de Diseño
 
 #### Diagrama Entidad-Relación (DER) — Vista conceptual
 
-El DER expresa el modelo de dominio en notación Chen: las **entidades** se representan como rectángulos, las **relaciones** como rombos y las **cardinalidades** se etiquetan sobre las aristas. La intención de este diagrama es comunicar el modelo lógico, sin comprometerse con tipos de datos ni con la implementación física.
+El DER expresa el modelo de dominio: las **entidades** como rectángulos, las **relaciones** como rombos y las **cardinalidades** sobre las aristas. Comunica el modelo lógico sin comprometerse con tipos de datos ni implementación física.
 
 ![Diagrama Entidad-Relación (DER)](docs/diagrams/02-der.png)
 
-La entidad `Usuario` queda fuera del grafo de dominio deportivo: no participa en ninguna relación con las demás entidades, ya que su único propósito es habilitar el control de acceso al área administrativa.
+La entidad `Usuario` queda fuera del grafo de dominio deportivo: su único propósito es habilitar el control de acceso al área administrativa.
 
 #### Modelo Relacional — Vista física
 
-El modelo relacional expresa el esquema tal como existe en MySQL. A diferencia del DER, este diagrama incluye los **tipos SQL exactos**, las **claves primarias** (`PK`) y **foráneas** (`FK`) por columna, y las relaciones se identifican explícitamente por la columna que las implementa.
+El modelo relacional expresa el esquema tal como existe en MySQL, con **tipos SQL exactos**, **claves primarias** (`PK`, incluidas las compuestas de las tablas intermedias) y **foráneas** (`FK`) por columna.
 
 ![Modelo Relacional](docs/diagrams/03-modelo-relacional.png)
 
@@ -83,9 +106,9 @@ El modelo relacional expresa el esquema tal como existe en MySQL. A diferencia d
 
 ## 4. Motor de Resultados
 
-La carga de resultados es la operación de mayor criticidad del sistema. Su ejecución modifica múltiples registros. Una falla parcial dejaría la tabla de posiciones corrupta.
+La carga de resultados es la operación de mayor criticidad del sistema: modifica múltiples registros y una falla parcial dejaría la tabla de posiciones corrupta.
 
-### Reglas de puntaje
+### Reglas de puntaje (fase de liga)
 
 | Resultado | Puntos otorgados |
 |-----------|------------------|
@@ -93,26 +116,30 @@ La carga de resultados es la operación de mayor criticidad del sistema. Su ejec
 | Partido empatado | 1 |
 | Partido perdido | 0 |
 
-El campo `puntosTotales` de cada equipo se calcula como `PG * 3 + PE`. La `diferenciaPuntos` se actualiza con la diferencia neta entre tantos a favor y tantos en contra acumulados.
+En cada carga se actualizan los contadores de la `Participacion` de ambos equipos: `puntosTotales` se calcula como `PG * 3 + PE`, y `diferenciaPuntos` acumula la diferencia neta entre tantos a favor y en contra. **La clasificación refleja únicamente la fase de liga**: los partidos de playoff no modifican `Participacion` (pero sí suman a las estadísticas individuales).
 
 ### Reglas de negocio sobre partidos
 
 - Un partido no puede tener al mismo equipo como local y visitante.
-- Un partido con resultado cargado no puede ser modificado ni eliminado mediante los endpoints de actualización general (`PUT /api/partidos/:id`) ni borrado (`DELETE`). La única vía de cambio es volver a invocar `POST /api/partidos/:id/resultado`, que reaplica la lógica de reversión y suma descripta abajo.
+- Al crear un partido, ambos equipos deben estar inscriptos (`Participacion`) en la liga y la liga debe estar `activa`.
+- Un partido con resultado cargado no puede modificarse (`PUT`) ni eliminarse (`DELETE`). Para cambiarlo hay dos vías: volver a invocar `POST /api/partidos/:id/resultado` (reaplica la lógica de reversión y suma), o `DELETE /api/partidos/:id/resultado` para revertirlo a **pendiente** (revierte las estadísticas de la tabla).
+- Un partido de playoff no puede terminar empatado (eliminación directa).
 
 ### Transacciones ACID y Bloqueos
 
-El cálculo estadístico se ejecuta íntegramente dentro de una transacción de base de datos controlada por Sequelize. Esto asegura las propiedades de atomicidad, consistencia, aislamiento y durabilidad.
+El cálculo estadístico se ejecuta íntegramente dentro de una transacción controlada por Sequelize, garantizando atomicidad, consistencia, aislamiento y durabilidad.
 
-- **Aislamiento por bloqueo de fila**: al iniciar la transacción, el controlador ejecuta sentencias `SELECT ... FOR UPDATE` sobre los registros de los equipos local y visitante. Este bloqueo exclusivo a nivel de fila impide condiciones de carrera. Si dos usuarios intentaran modificar el mismo partido simultáneamente, las consultas de lectura en la segunda transacción quedarían en espera. Esto previene lecturas sucias y el cálculo de deltas estadísticos erróneos.
-- **Idempotencia y reversión lógica**: cuando el usuario modifica un resultado previamente cargado, el algoritmo primero **resta** las estadísticas derivadas del resultado anterior en los equipos. A continuación, **suma** los valores correspondientes al nuevo resultado. Este enfoque matemático procesa la actualización sin requerir tablas de auditoría intermedias.
-- **Control de errores y rollback**: si ocurre una interrupción de red o una excepción durante el cálculo, el servidor lanza la instrucción `ROLLBACK`. La transacción deshace todos los cambios pendientes y la base de datos retorna a su estado inicial seguro. Únicamente tras el éxito de la secuencia completa se ejecuta la instrucción `COMMIT`.
+- **Aislamiento por bloqueo de fila**: al iniciar la transacción, el controlador ejecuta `SELECT ... FOR UPDATE` sobre el partido y sobre las filas de `Participacion` de los equipos local y visitante. Este bloqueo exclusivo impide condiciones de carrera: si dos usuarios modifican el mismo partido simultáneamente, la segunda transacción espera, evitando lecturas sucias y deltas estadísticos erróneos.
+- **Idempotencia y reversión lógica**: cuando se modifica un resultado ya cargado, el algoritmo primero **resta** las estadísticas del resultado anterior y luego **suma** las del nuevo, sin requerir tablas de auditoría. En una re-carga, `partidosJugados` no se incrementa (se considera el mismo encuentro).
+- **Estadísticas individuales**: si el body incluye el array `estadisticas`, se reemplazan las filas de `EstadisticaJugadorPartido` del partido (validando que cada jugador pertenezca al plantel de la liga). Si la suma de puntos individuales por equipo no coincide con el marcador, la respuesta agrega `warnings` sin bloquear la carga.
+- **Avance de playoffs**: al cargar el resultado de un partido de playoff, si todos los partidos de esa ronda quedaron completos, se genera automáticamente la ronda siguiente emparejando ganadores por `ordenLlave`, dentro de la misma transacción.
+- **Control de errores y rollback**: ante cualquier excepción se ejecuta `ROLLBACK` y la base retorna a su estado previo. Solo tras el éxito completo se hace `COMMIT`.
 
 ### Diagrama de secuencia — `POST /api/partidos/:id/resultado`
 
 ![Diagrama de secuencia de carga de resultado](docs/diagrams/04-secuencia-cargar-resultado.png)
 
-El diagrama anterior consolida visualmente las tres garantías técnicas de la sección: **bloqueo exclusivo** (pasos 7 a 10), **reversión idempotente** (paso 11, condicional), y **rollback ante fallas** (rama de error tras los UPDATEs).
+El diagrama consolida las garantías técnicas: **bloqueo exclusivo** sobre partido y participaciones, **reversión idempotente** condicional (re-carga), actualización de estadísticas individuales y **rollback ante fallas**.
 
 ---
 
@@ -120,18 +147,20 @@ El diagrama anterior consolida visualmente las tres garantías técnicas de la s
 
 ### Requisitos del Sistema
 
-- **Node.js**: motor de ejecución versión 18 o superior.
-- **Servidor MySQL**: instancia de base de datos relacional operativa.
+- **Node.js**: versión 18 o superior (backend y frontend).
+- **Servidor MySQL**: instancia relacional operativa.
 
-### Inicialización
+### Inicialización del backend
 
-1. Acceder al directorio del servidor (`/server`).
-2. Descargar dependencias ejecutando `npm install`.
-3. Copiar la plantilla `cp .env.example .env` y completar los valores requeridos (credenciales MySQL y `JWT_SECRET`). El archivo `.env.example` versionado en el repositorio documenta cada variable junto a su rol y valor por defecto.
-4. Ejecutar el comando de poblamiento inicial mediante `npm run seed`.
-5. Levantar el servicio en entorno de desarrollo mediante `npm run dev`.
+1. Acceder al directorio `server/`.
+2. Instalar dependencias con `npm install`.
+3. Copiar la plantilla `cp .env.example .env` y completar los valores (credenciales MySQL y `JWT_SECRET`).
+4. Ejecutar el poblamiento inicial con `npm run seed`.
+5. Levantar el servicio con `npm run dev`.
 
-> **Nota sobre el esquema de base de datos**: la sincronización al levantar el servidor se realiza con `sequelize.sync()`. Esta operación crea las tablas faltantes pero **no aplica cambios estructurales sobre tablas existentes**. Si la instancia de MySQL ya contiene un esquema generado por una versión anterior del proyecto, debe recrearse el schema antes de iniciar (`DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;`) para que el modelo actual quede reflejado correctamente.
+El frontend se levanta por separado desde `client/` con `npm install && npm run dev` (ver [`client/README.md`](client/README.md)).
+
+> **Nota sobre el esquema**: la sincronización al iniciar usa `sequelize.sync()`, que crea las tablas faltantes pero **no aplica cambios estructurales sobre tablas existentes**. Si la instancia ya contiene un esquema de una versión anterior, debe recrearse (`DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;`) antes de iniciar. Para desarrollo, `node scripts/reseed.js` limpia y recarga los datos demo (bloqueado en producción).
 
 ### Variables de Entorno Críticas
 
@@ -140,64 +169,64 @@ El diagrama anterior consolida visualmente las tres garantías técnicas de la s
 | `DB_NAME` | Identificador del esquema de base de datos | — |
 | `DB_USER` | Usuario MySQL | — |
 | `DB_PASSWORD` | Contraseña MySQL | — |
-| `DB_HOST` | Host del servidor MySQL | — |
+| `DB_HOST` | Host del servidor MySQL | `localhost` |
 | `DB_PORT` | Puerto MySQL | `3306` |
-| `JWT_SECRET` | Cadena criptográfica compleja para la firma digital | — |
-| `ADMIN_USER` | Credencial administrativa configurada durante el poblamiento inicial | `admin` |
-| `ADMIN_PASSWORD` | Contraseña del usuario administrador inicial | `adminpassword` |
-| `PORT` | Puerto en el que escucha el servidor Node | `3000` |
-| `CORS_ORIGIN` | Lista de orígenes permitidos, separados por coma | `http://localhost:5173,http://localhost:3000` |
-| `LIGA_NAME` | Nombre de la liga creada por el seed (opcional) | `Liga de Basquet Juvenil` |
-| `LIGA_TEMPORADA` | Temporada de la liga seeded (opcional) | `1C 2026` |
-| `LIGA_DESCRIPCION` | Descripción de la liga seeded (opcional) | `Liga oficial TPO` |
+| `JWT_SECRET` | Clave criptográfica para la firma de los JWT | — |
+| `ADMIN_USER` | Usuario administrador inicial (seed) | `admin` |
+| `ADMIN_PASSWORD` | Contraseña del administrador inicial (seed) | `adminpassword` |
+| `PORT` | Puerto del servidor Node | `3000` |
+| `CORS_ORIGIN` | Orígenes permitidos, separados por coma | `http://localhost:5173,http://localhost:3000` |
+| `LIGA_NAME` | Nombre de la liga vigente creada por el seed (opcional) | `Liga de Basquet Juvenil` |
+| `LIGA_TEMPORADA` | Nombre de la temporada vigente (opcional) | `1C 2026` |
+| `LIGA_DESCRIPCION` | Descripción de la liga vigente (opcional) | `Liga oficial TPO` |
+
+El frontend usa opcionalmente `VITE_API_URL` (default `http://localhost:3000/api`).
 
 ---
 
 ## 6. Entorno de Evaluación
 
-El script de inicialización provee una base de datos preconfigurada para validación inmediata. La ejecución de `npm run seed` encadena dos scripts:
+`npm run seed` encadena dos scripts:
 
-- **`seedAdmin.js`**: genera las credenciales administrativas de acceso a partir de `ADMIN_USER` y `ADMIN_PASSWORD`. Si las variables no se proveen, se emite una advertencia y se aplican valores por defecto.
-- **`seedLiga.js`**: construye un contexto funcional compuesto por:
-  - **Una liga** (`Liga de Basquet Juvenil`, temporada `1C 2026`).
-  - **Cuatro equipos** asociados a la liga: Halcones Rojos, Tigres Azules, Águilas Doradas y Lobos Plateados, cada uno con su entrenador asignado.
-  - **Cinco jugadores por equipo** en categoría Juvenil.
+- **`seedAdmin.js`**: crea el usuario administrador a partir de `ADMIN_USER`/`ADMIN_PASSWORD`. Es idempotente (no duplica si ya existe) y advierte si se usan las credenciales por defecto.
+- **`seedLiga.js`**: construye un contexto funcional completo y realista:
+  - **Temporadas**: `1C 2026` (vigente), `2024` y `2025`.
+  - **Categorías**: `U19`, `U17` y `Mayores`.
+  - **Estadios**: 4 sedes.
+  - **Liga vigente** (`activa`): con **10 equipos** inscriptos, **5 jugadores por equipo** (50 en total, con atributos físicos), y un fixture con partidos ya jugados (con estadísticas por jugador) y partidos pendientes futuros.
+  - **Ligas históricas** (`finalizadas`): cuatro ligas de temporadas pasadas (U17 2024, Mayores 2024, U19 2025, Mayores 2025), con fase de liga completa, playoffs resueltos y campeón. Reutilizan los mismos equipos y jugadores, de modo que el **historial** de cada jugador muestra distintas categorías y temporadas, con `torneosJugados`/`torneosGanados` actualizados.
 
-El conjunto resultante habilita la ejecución manual de pruebas sobre los endpoints de actualización de resultados (`POST /api/partidos/:id/resultado`), facilitando la verificación del comportamiento atómico de las transacciones documentadas en la sección 4.
+El conjunto habilita la verificación inmediata de todas las vistas (clasificación, calendario, detalle de equipo/jugador, rankings) y del comportamiento transaccional de la carga de resultados.
 
-El script es **idempotente**: utiliza `findOrCreate` para liga, equipos y jugadores, identificando cada equipo por la combinación `(nombre, idLiga)` y cada jugador por `(nombre, apellido, idEquipo)`. Si el seed se ejecuta más de una vez sobre la misma base, no se duplican registros y la información preexistente queda intacta.
+Para un reset rápido durante el desarrollo, **`reseed.js`** borra todos los datos y recrea una única liga activa con 10 equipos y 50 jugadores (sin partidos ni ligas históricas). Nunca debe ejecutarse en producción.
 
 ---
 
 ## 7. Credenciales de Prueba
 
-Las credenciales del usuario administrador se generan automáticamente al ejecutar `npm run seed`. Si las variables `ADMIN_USER` y `ADMIN_PASSWORD` no están definidas en el archivo `.env`, el script aplica los siguientes valores por defecto y emite una advertencia por consola:
+Las credenciales del administrador se generan al ejecutar `npm run seed`. Si `ADMIN_USER`/`ADMIN_PASSWORD` no están definidas en `.env`, se aplican los defaults y se emite una advertencia:
 
 | Campo | Valor por defecto |
 |-------|-------------------|
 | Usuario | `admin` |
 | Contraseña | `adminpassword` |
 
-> **Nota de seguridad**: estas credenciales están pensadas exclusivamente para el entorno de evaluación. En un despliegue productivo deben sobrescribirse mediante variables de entorno con valores no triviales antes de ejecutar el seed.
+> **Nota de seguridad**: estas credenciales son exclusivamente para el entorno de evaluación. En producción deben sobrescribirse mediante variables de entorno antes de ejecutar el seed.
 
-El endpoint de autenticación es `POST /api/auth/login` y devuelve un JWT con vigencia de doce horas. El token debe incluirse en el header `Authorization: Bearer <token>` para todas las operaciones de escritura sobre los recursos protegidos.
+El endpoint de autenticación es `POST /api/auth/login` y devuelve un JWT con vigencia de doce horas, que debe incluirse en el header `Authorization: Bearer <token>` para toda operación de escritura.
 
 ---
 
 ## 8. Manual de Uso de la API
 
-A continuación se describe el flujo end-to-end típico para verificar la API. Cada paso indica el método HTTP, la ruta, la autorización requerida y un ejemplo de payload.
+Flujo end-to-end típico para montar una liga y verificar la API. Cada paso indica método, ruta, autorización y un ejemplo de payload.
 
 ### Paso 1 — Verificar disponibilidad
 
 ```http
 GET /api/health
 ```
-
-Respuesta esperada `200 OK`:
-```json
-{ "status": "OK", "message": "Backend funcionando correctamente" }
-```
+Respuesta `200 OK`: `{ "status": "OK", "message": "Backend funcionando correctamente" }`
 
 ### Paso 2 — Login del administrador
 
@@ -207,113 +236,92 @@ Content-Type: application/json
 
 { "usuario": "admin", "password": "adminpassword" }
 ```
+Guardar el campo `token`.
 
-Respuesta esperada `200 OK`. Guardar el campo `token` para los pasos siguientes.
+### Paso 3 — Crear catálogos (temporada, categoría, estadio)
 
-### Paso 3 — Crear una liga
+```http
+POST /api/temporadas      { "nombre": "1C 2026", "anio": 2026 }
+POST /api/categorias      { "nombre": "U19" }
+POST /api/estadios        { "nombre": "Polideportivo Municipal", "direccion": "Av. San Martín 1450" }
+```
+(Todos con `Authorization: Bearer <token>`.) Guardar `idTemporada`, `idCategoria`, `idEstadio`.
+
+### Paso 4 — Crear la liga
 
 ```http
 POST /api/ligas
 Authorization: Bearer <token>
-Content-Type: application/json
 
-{ "nombre": "Liga TPO", "temporada": "1C 2026", "descripcion": "Liga de prueba" }
+{ "nombre": "Liga TPO", "idTemporada": 1, "idCategoria": 1, "descripcion": "Liga de prueba" }
 ```
+Respuesta `201`. La combinación (temporada, categoría) debe ser única. Guardar `idLiga`.
 
-Respuesta `201 Created`. Guardar el campo `idLiga`.
-
-### Paso 4 — Crear dos equipos
+### Paso 5 — Crear equipos e inscribirlos en la liga
 
 ```http
-POST /api/equipos
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{ "nombre": "Halcones", "entrenador": "C. Méndez", "idLiga": 1 }
+POST /api/equipos                       { "nombre": "Halcones", "entrenador": "C. Méndez" }
+POST /api/ligas/1/participaciones        { "idEquipo": 1 }
 ```
+Repetir para cada equipo. La inscripción (`Participacion`) es la que habilita al equipo a jugar y crea su fila en la tabla.
 
-Repetir para un segundo equipo. Guardar `idEquipo` de cada uno.
-
-### Paso 5 — Asociar jugadores a un equipo
+### Paso 6 — Crear jugadores y armar el plantel
 
 ```http
-POST /api/jugadores
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{ "nombre": "Lucas", "apellido": "García", "categoria": "Juvenil", "idEquipo": 1 }
+POST /api/jugadores                      { "nombre": "Lucas", "apellido": "García", "posicion": "Base" }
+POST /api/ligas/1/plantel                { "idJugador": 1, "idEquipo": 1, "numero": 7 }
 ```
+El jugador se crea una sola vez y se asocia a un equipo **por liga** vía el plantel.
 
-### Paso 6 — Programar un partido
+### Paso 7 — Generar el fixture (fase de liga)
 
 ```http
-POST /api/partidos
+POST /api/ligas/1/fixture
 Authorization: Bearer <token>
-Content-Type: application/json
 
-{
-  "fecha": "2026-05-15",
-  "hora": "19:00",
-  "lugar": "Estadio Central",
-  "idLocal": 1,
-  "idVisitante": 2
-}
+{ "fecha": "2026-05-04", "hora": "20:00", "idEstadio": 1, "diasEntreFechas": 7 }
 ```
+Genera todos-contra-todos a una rueda. Requiere ≥2 equipos inscriptos y que la liga no tenga resultados cargados.
 
-Respuesta `201 Created`. Guardar `idPartido`.
-
-### Paso 7 — Cargar el resultado
+### Paso 8 — Cargar el resultado de un partido
 
 ```http
 POST /api/partidos/1/resultado
 Authorization: Bearer <token>
-Content-Type: application/json
 
-{ "puntosLocal": 85, "puntosVisitante": 72 }
+{
+  "puntosLocal": 85,
+  "puntosVisitante": 72,
+  "estadisticas": [
+    { "idJugador": 1, "puntos": 20, "rebotes": 8, "asistencias": 5 }
+  ]
+}
 ```
+Actualiza atómicamente la tabla (`Participacion`) y las estadísticas individuales. El array `estadisticas` es opcional.
 
-Respuesta `200 OK` con el partido actualizado y las estadísticas recalculadas de ambos equipos.
-
-### Paso 8 — Consultar la clasificación (público)
+### Paso 9 — Consultar la clasificación (público)
 
 ```http
-GET /api/clasificacion
+GET /api/clasificacion?idLiga=1
 ```
+Devuelve `{ liga, tabla }`, ordenada por `puntosTotales`, luego `diferenciaPuntos`, luego `tantosFavor`. Para el ranking de jugadores: `GET /api/clasificacion/rankings?idLiga=1`.
 
-Respuesta `200 OK`: arreglo ordenado por `puntosTotales` descendente, con desempate por `diferenciaPuntos` y luego por `tantosFavor`.
-
-### Paso 9 — Consultar el calendario filtrado (público)
+### Paso 10 — Generar playoffs y finalizar la liga
 
 ```http
-GET /api/partidos?estado=pendiente
-GET /api/partidos?estado=jugado
-GET /api/partidos?desde=2026-05-01&hasta=2026-05-31
+POST /api/ligas/1/playoffs      { "fecha": "2026-08-01", "hora": "20:00", "idEstadio": 1 }
+POST /api/ligas/1/finalizar
 ```
+`playoffs` requiere la fase de liga completa; siembra la primera ronda según la tabla. `finalizar` determina el campeón (ganador de la final si hubo playoffs, o método olímpico si no) y actualiza `torneosJugados`/`torneosGanados` de los planteles.
 
-El endpoint `/api/partidos` acepta tres parámetros opcionales y combinables:
-
-| Query | Valores válidos | Descripción |
-|-------|-----------------|-------------|
-| `estado` | `pendiente` \| `jugado` | Filtra partidos sin resultado (`pendiente`) o con resultado cargado (`jugado`). |
-| `desde` | `YYYY-MM-DD` | Cota inferior de fecha (inclusiva). |
-| `hasta` | `YYYY-MM-DD` | Cota superior de fecha (inclusiva). |
-
-El listado se ordena cronológicamente por `fecha` y, dentro de la misma fecha, por `hora`. Cualquier valor inválido en estos parámetros provoca una respuesta `400 Bad Request` con el detalle del error de validación de Zod.
-
-### Paso 10 — Consultar el detalle de un equipo (público)
+### Paso 11 — Consultar el detalle de un equipo (público)
 
 ```http
 GET /api/equipos/1
 ```
+Devuelve los datos del equipo, sus `Participacions` (una por liga con las estadísticas de esa liga), y los arreglos consolidados `partidosJugados` y `partidosPendientes`, cada partido con un campo `condicion` (`"Local"`/`"Visitante"`).
 
-Respuesta `200 OK` con la siguiente estructura:
+### Revertir un resultado
 
-- Datos del equipo (`nombre`, `entrenador`, estadísticas acumuladas `puntosTotales`, `diferenciaPuntos`, etc.).
-- `Jugadors`: lista de jugadores asociados al equipo.
-- `partidosLocal` y `partidosVisitante`: arreglos crudos según la condición en la que el equipo participa.
-- `partidosJugados` y `partidosPendientes`: arreglos consolidados de ambas condiciones, ordenados por fecha. Cada elemento incluye un campo `condicion` (`"Local"` o `"Visitante"`) que indica el rol del equipo en ese encuentro. Estos dos campos satisfacen el requisito de la consigna de mostrar "partidos jugados" y "partidos pendientes" por separado en la vista detallada de cada equipo.
-
-### Re-carga de resultado
-
-Si se invoca `POST /api/partidos/:id/resultado` sobre un partido que **ya tiene resultado cargado**, el sistema revierte automáticamente las estadísticas anteriores antes de aplicar las nuevas, dentro de una única transacción. El campo `partidosJugados` no se incrementa, ya que se considera el mismo encuentro. Esta operación está documentada en detalle en la sección 4 con su correspondiente diagrama de secuencia.
-
+- **Re-carga**: `POST /api/partidos/:id/resultado` sobre un partido ya jugado revierte las stats anteriores y aplica las nuevas en una sola transacción (`partidosJugados` no se incrementa).
+- **A pendiente**: `DELETE /api/partidos/:id/resultado` revierte el marcador a `null` y descuenta las estadísticas de la tabla, dejando el partido nuevamente editable.

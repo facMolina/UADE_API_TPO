@@ -1,6 +1,11 @@
 # Sistema de Gestión de Liga de Básquet
 
-Aplicación web para la gestión integral de una liga de básquet juvenil. Permite administrar equipos, jugadores y partidos, cargar resultados con actualización automática de estadísticas, y visualizar la tabla de clasificación en tiempo real.
+Aplicación web full-stack para la gestión integral de ligas de básquet. Permite organizar torneos por **temporada** y **categoría**, inscribir equipos, armar planteles, generar el fixture (todos contra todos) y los playoffs, cargar resultados con actualización automática de la tabla de posiciones y de las estadísticas individuales de cada jugador, y consultar toda esa información desde una interfaz pública y un panel de administración.
+
+El proyecto es un **monorepo** con dos aplicaciones independientes:
+
+- **`server/`** — API REST en Node.js + Express + Sequelize sobre MySQL.
+- **`client/`** — SPA en React + Vite + Tailwind CSS (frontend público + panel admin).
 
 ---
 
@@ -9,28 +14,23 @@ Aplicación web para la gestión integral de una liga de básquet juvenil. Permi
 Pre-requisitos: Node 18+, MySQL 8+, npm.
 
 ```bash
-# 1. Instalar dependencias del backend
+# 1. Backend
 cd server && npm install
-
-# 2. Crear la base de datos
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS liga_basquet;"
+cp .env.example .env         # editar valores (ver "Configuración del entorno")
+npm run seed                 # admin + datos demo (una sola vez)
+npm run dev                  # API en http://localhost:3000
 
-# 3. Crear server/.env a partir de la plantilla
-cp .env.example .env   # luego editar valores (ver "Configuración del entorno")
-
-# 4. Sembrar admin + datos demo (una sola vez)
-npm run seed
-
-# 5. Levantar backend (puerto 3000)
-npm run dev
+# 2. Frontend (en otra terminal)
+cd client && npm install
+npm run dev                  # SPA en http://localhost:5173
 ```
 
-- API: http://localhost:3000/api/health
+- API health check: http://localhost:3000/api/health
+- Frontend: http://localhost:5173 · Panel admin: http://localhost:5173/admin
 - Login admin: `admin` / `adminpassword`
 
-> **Alcance de esta entrega**: el repositorio incluye únicamente el backend operativo. La carpeta `client/` contiene el scaffold inicial de Vite + React + Tailwind pero la interfaz no es parte del alcance documentado. Toda la API se valida mediante la colección Postman provista en `postman/`.
-
-Detalle completo de instalación, variables de entorno y troubleshooting en [Instalación](#instalación) y [Configuración del entorno](#configuración-del-entorno).
+Detalle completo de instalación, variables de entorno y troubleshooting en [Instalación](#instalación) y [Configuración del entorno](#configuración-del-entorno). La documentación específica del frontend está en [`client/README.md`](client/README.md).
 
 ---
 
@@ -39,6 +39,7 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 - [Arquitectura técnica](#arquitectura-técnica)
 - [Modelo de datos](#modelo-de-datos)
 - [API Reference](#api-reference)
+- [Frontend](#frontend)
 - [Seguridad](#seguridad)
 - [Instalación](#instalación)
 - [Configuración del entorno](#configuración-del-entorno)
@@ -52,11 +53,14 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 
 ### Stack
 
+**Backend**
+
 | Capa | Tecnología | Versión |
 |------|-----------|---------|
 | Runtime | Node.js | 18+ |
 | Framework web | Express | 5.2+ |
 | ORM | Sequelize | 6.37+ |
+| Driver DB | mysql2 | 3.20+ |
 | Base de datos | MySQL | 8.0+ |
 | Autenticación | JWT (jsonwebtoken) | 9.0+ |
 | Cifrado | bcryptjs | 3.0+ |
@@ -64,90 +68,165 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 | Rate limiting | express-rate-limit | 8.3+ |
 | CORS | cors | 2.8+ |
 
+**Frontend**
+
+| Capa | Tecnología | Versión |
+|------|-----------|---------|
+| Librería UI | React | 18.2+ |
+| Bundler / dev server | Vite | 5.4+ |
+| Ruteo | react-router-dom | 6.18+ |
+| Estilos | Tailwind CSS | 4.2+ |
+| Componentes | shadcn/ui (Radix + Tailwind) | — |
+| Íconos | lucide-react | 0.294+ |
+
 ### Estructura del proyecto
 
 ```
 tpo-liga-basquet/
-├── server/                    # Backend Express (MVC) — alcance de esta entrega
+├── server/                    # Backend Express (MVC)
 │   ├── config/database.js     # Conexión Sequelize
-│   ├── models/                # Modelos Sequelize + relaciones
+│   ├── models/                # 11 modelos Sequelize + relaciones (index.js)
 │   ├── controllers/           # Lógica de negocio + validación Zod
-│   ├── routes/                # Definición de rutas
-│   ├── middleware/            # JWT (auth) y validateId
-│   ├── scripts/               # Seeds de datos iniciales
+│   ├── routes/                # Definición de rutas por recurso
+│   ├── middleware/            # auth (JWT) y validateId
+│   ├── scripts/               # seedAdmin, seedLiga (demo) y reseed (drop+seed)
 │   └── .env.example           # Plantilla de variables de entorno
-├── postman/                   # Colección end-to-end (81 requests, 8 folders)
-└──  client/                    # Scaffold Vite + React + Tailwind (sin implementar)
+├── client/                    # Frontend React + Vite + Tailwind
+│   └── src/
+│       ├── pages/             # Páginas públicas (Home, Clasificación, Partidos, Equipos, Jugadores…)
+│       │   └── admin/         # Panel de administración (Ligas, Temporadas, Categorías, Estadios…)
+│       ├── components/        # Navbar, Footer, MatchCard, PlayoffBracket…
+│       │   ├── admin/         # AdminLayout, RequireAuth, OnboardingCard
+│       │   └── ui/            # Librería de componentes (shadcn/ui)
+│       ├── lib/               # api.js (cliente HTTP), auth.jsx (sesión), stats.js, utils.js
+│       └── hooks/             # Hooks reutilizables
+├── docs/diagrams/             # Diagramas Mermaid (.mmd) + PNG renderizados
+├── postman/                   # Colección end-to-end (Postman + Newman)
+├── specs/                     # Especificaciones por issue
+├── documentacion-tecnica.md   # Documento técnico (arquitectura, seguridad, motor de resultados)
+└── testplan.md                # Plan de pruebas manual de la API
 ```
 
-El backend sigue una arquitectura MVC estricta: `models/` define las entidades y relaciones, `controllers/` contiene la lógica de negocio y validación con Zod, `routes/` expone los endpoints. La autenticación se aplica como middleware en las rutas que lo requieren.
+El backend sigue una arquitectura **MVC estricta**: `models/` define las entidades y relaciones, `controllers/` contiene la lógica de negocio y la validación con Zod, `routes/` expone los endpoints. La autenticación se aplica como middleware en las rutas de escritura. El frontend consume la API vía la capa `client/src/lib/api.js`.
 
 ---
 
 ## Modelo de datos
 
-### Tablas
+El esquema modela **ligas por temporada y categoría**. Un equipo y un jugador son entidades **permanentes** que se inscriben en cada liga a través de tablas intermedias, de modo que su historial atraviesa múltiples temporadas.
 
-#### Liga
+### Catálogos
+
+#### Temporada (`temporadas`)
 | Campo | Tipo | Restricciones |
 |-------|------|---------------|
-| idLiga | INTEGER | PK, auto-incremental |
-| nombre | STRING | NOT NULL |
-| temporada | STRING | NOT NULL |
-| descripcion | TEXT | Permite NULL |
+| idTemporada | INTEGER | PK, auto-incremental |
+| nombre | STRING | NOT NULL, UNIQUE (ej. `1C 2026`, `2024`) |
+| anio | INTEGER | Permite NULL — clave numérica para ordenar cronológicamente |
 
-#### Usuario
+#### Categoria (`categorias`)
+| Campo | Tipo | Restricciones |
+|-------|------|---------------|
+| idCategoria | INTEGER | PK, auto-incremental |
+| nombre | STRING | NOT NULL, UNIQUE (ej. `U17`, `U19`, `Mayores`) |
+
+#### Estadio (`estadios`)
+| Campo | Tipo | Restricciones |
+|-------|------|---------------|
+| idEstadio | INTEGER | PK, auto-incremental |
+| nombre | STRING | NOT NULL |
+| direccion | STRING | Permite NULL |
+
+#### Usuario (`usuarios`)
 | Campo | Tipo | Restricciones |
 |-------|------|---------------|
 | idUsuario | INTEGER | PK, auto-incremental |
 | usuario | STRING | NOT NULL, UNIQUE |
 | password_hash | STRING | NOT NULL |
 
-#### Equipo
+### Entidades principales
+
+#### Liga (`ligas`)
+| Campo | Tipo | Restricciones |
+|-------|------|---------------|
+| idLiga | INTEGER | PK, auto-incremental |
+| nombre | STRING | NOT NULL |
+| idTemporada | INTEGER | FK → Temporada, NOT NULL, ON DELETE RESTRICT |
+| idCategoria | INTEGER | FK → Categoria, NOT NULL, ON DELETE RESTRICT |
+| descripcion | TEXT | Permite NULL |
+| estado | ENUM(`activa`,`finalizada`) | NOT NULL, default `activa` |
+
+> **Único (temporada, categoría)**: no puede existir más de una liga para la misma combinación de temporada y categoría (409).
+
+#### Equipo (`equipos`)
 | Campo | Tipo | Restricciones |
 |-------|------|---------------|
 | idEquipo | INTEGER | PK, auto-incremental |
-| nombre | STRING | NOT NULL |
+| nombre | STRING | NOT NULL, único a nivel aplicación (409 si se repite) |
 | entrenador | STRING | NOT NULL |
-| partidosGanados | INTEGER | Default 0 |
-| partidosEmpatados | INTEGER | Default 0 |
-| partidosPerdidos | INTEGER | Default 0 |
-| puntosFavor | INTEGER | Default 0 |
-| puntosEnContra | INTEGER | Default 0 |
-| partidosJugados | INTEGER | Default 0 |
-| puntosTotales | INTEGER | Default 0 |
-| diferenciaPuntos | INTEGER | Default 0 |
-| idLiga | INTEGER | FK → Liga, NOT NULL, ON DELETE RESTRICT |
 
-#### Jugador
+> Las **estadísticas del equipo ya no viven acá**: se guardan por liga en `Participacion`. Un mismo equipo puede jugar varias ligas.
+
+#### Jugador (`jugadores`)
 | Campo | Tipo | Restricciones |
 |-------|------|---------------|
 | idJugador | INTEGER | PK, auto-incremental |
 | nombre | STRING | NOT NULL |
 | apellido | STRING | NOT NULL |
-| categoria | STRING | NOT NULL |
-| idEquipo | INTEGER | FK → Equipo, Permite NULL, ON DELETE SET NULL |
+| fechaNacimiento | DATEONLY | Permite NULL (la edad se calcula al vuelo) |
+| altura | INTEGER | Permite NULL (cm) |
+| posicion | ENUM(`Base`,`Escolta`,`Alero`,`Ala-Pívot`,`Pívot`) | Permite NULL |
+| torneosJugados | INTEGER | Default 0 (se incrementa al finalizar una liga) |
+| torneosGanados | INTEGER | Default 0 (se incrementa si su equipo salió campeón) |
 
-#### Partido
+> El jugador **no pertenece directamente a un equipo**: su pertenencia por liga se define en `Plantel`.
+
+#### Partido (`partidos`)
 | Campo | Tipo | Restricciones |
 |-------|------|---------------|
 | idPartido | INTEGER | PK, auto-incremental |
+| idLiga | INTEGER | FK → Liga, NOT NULL, ON DELETE RESTRICT |
 | fecha | DATEONLY | NOT NULL |
 | hora | TIME | NOT NULL |
-| lugar | STRING | NOT NULL |
-| puntosLocal | INTEGER | Permite NULL (null = pendiente) |
-| puntosVisitante | INTEGER | Permite NULL (null = pendiente) |
+| idEstadio | INTEGER | FK → Estadio, NOT NULL, ON DELETE RESTRICT |
 | idLocal | INTEGER | FK → Equipo, NOT NULL, ON DELETE RESTRICT |
 | idVisitante | INTEGER | FK → Equipo, NOT NULL, ON DELETE RESTRICT |
+| puntosLocal | INTEGER | Permite NULL (null = pendiente) |
+| puntosVisitante | INTEGER | Permite NULL (null = pendiente) |
+| fase | ENUM(`liga`,`cuartos`,`semifinal`,`final`) | NOT NULL, default `liga` |
+| ordenLlave | INTEGER | Permite NULL — posición en la llave de playoff |
+
+### Tablas intermedias
+
+#### Participacion (`participaciones`) — inscripción de un Equipo en una Liga + su tabla
+PK compuesta **(idLiga, idEquipo)**. Guarda las estadísticas del equipo **en esa liga**:
+
+`partidosGanados`, `partidosEmpatados`, `partidosPerdidos`, `partidosJugados`, `puntosFavor`, `puntosEnContra`, `puntosTotales`, `diferenciaPuntos` (todos INTEGER, default 0).
+
+#### Plantel (`plantel`) — jugadores de un Equipo en una Liga
+PK compuesta **(idLiga, idJugador)** + `idEquipo` (FK, NOT NULL) + `numero` (dorsal, INTEGER null). Un jugador no puede estar en dos equipos dentro de la misma liga.
+
+#### EstadisticaJugadorPartido (`estadisticas_partido`) — stats individuales por partido
+PK compuesta **(idPartido, idJugador)**. Campos (INTEGER, default 0): `puntos`, `rebotes`, `asistencias`, `robos`, `tapones`, `perdidas`, `faltas`.
 
 ### Relaciones
 
-- **Liga 1:N Equipo** — FK `idLiga` en Equipo, NOT NULL. RESTRICT: no se puede eliminar una liga con equipos asociados.
-- **Equipo 1:N Jugador** — Si se elimina el equipo, `idEquipo` del jugador se setea en NULL.
-- **Equipo 1:N Partido (Local)** — FK `idLocal`, alias `partidosLocal`. RESTRICT: no se puede eliminar un equipo con partidos asociados.
-- **Equipo 1:N Partido (Visitante)** — FK `idVisitante`, alias `partidosVisitante`. RESTRICT.
+| Relación | Cardinalidad | FK | ON DELETE |
+|----------|--------------|----|-----------|
+| Temporada → Liga | 1:N | `idTemporada` | RESTRICT |
+| Categoria → Liga | 1:N | `idCategoria` | RESTRICT |
+| Liga ↔ Equipo (vía Participacion) | M:N | `idLiga` / `idEquipo` | Liga: CASCADE · Equipo: RESTRICT |
+| Liga + Equipo + Jugador (vía Plantel) | M:N | `idLiga` / `idJugador` / `idEquipo` | Liga: CASCADE · Equipo/Jugador: RESTRICT |
+| Liga → Partido | 1:N | `idLiga` | RESTRICT |
+| Estadio → Partido | 1:N | `idEstadio` | RESTRICT |
+| Equipo → Partido (Local) | 1:N | `idLocal` (alias `equipoLocal`/`partidosLocal`) | RESTRICT |
+| Equipo → Partido (Visitante) | 1:N | `idVisitante` (alias `equipoVisitante`/`partidosVisitante`) | RESTRICT |
+| Partido → EstadisticaJugadorPartido | 1:N | `idPartido` | CASCADE |
+| Jugador → EstadisticaJugadorPartido | 1:N | `idJugador` | RESTRICT |
 
-### Reglas de puntuación
+> `Usuario` está fuera del grafo de dominio deportivo: solo habilita el control de acceso administrativo.
+
+### Reglas de puntuación (fase de liga)
 
 | Resultado | Puntos |
 |-----------|--------|
@@ -155,98 +234,177 @@ El backend sigue una arquitectura MVC estricta: `models/` define las entidades y
 | Partido empatado | 1 |
 | Partido perdido | 0 |
 
-**Desempate en la clasificación:** 1) Mayor diferencia de tantos (PF − PC). 2) Mayor cantidad de tantos a favor.
+**Desempate en la clasificación:** 1) mayor `puntosTotales`; 2) mayor diferencia de tantos; 3) mayor cantidad de tantos a favor.
+
+### Fases y playoffs
+
+- **Fase de liga** (`fase = 'liga'`): todos contra todos a una rueda (round-robin). Solo esta fase alimenta la tabla de posiciones (`Participacion`).
+- **Playoffs** (`cuartos` → `semifinal` → `final`): eliminación directa sembrada por la tabla (≥8 equipos → cuartos, ≥4 → semifinal, ≥2 → final). No pueden terminar empatados. Al completarse una ronda, la siguiente se genera automáticamente emparejando ganadores por `ordenLlave`. Los playoffs no modifican la tabla, pero sí suman a las estadísticas individuales.
 
 ---
 
 ## API Reference
 
+Base URL: `http://localhost:3000/api`. Todas las rutas de **escritura** (POST/PUT/DELETE) requieren `Authorization: Bearer <token>`; las de **lectura** (GET) son públicas.
+
 ### Autenticación
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/api/auth/login` | No | Login. Devuelve token JWT (12h) |
-| GET | `/api/auth/me` | Sí | Verifica token y devuelve datos del usuario |
+| POST | `/auth/login` | No | Login. Devuelve token JWT (12h) |
+| GET | `/auth/me` | Sí | Verifica token y devuelve datos del usuario |
 
-### Liga
+### Temporadas · Categorías · Estadios (catálogos)
+
+Los tres exponen el mismo CRUD. GET público; POST/PUT/DELETE con auth. DELETE falla con 409 si hay registros que dependen del catálogo (ligas o partidos).
+
+| Método | Ruta | Auth | Body |
+|--------|------|------|------|
+| GET | `/temporadas` · `/categorias` · `/estadios` | No | — |
+| GET | `/{recurso}/:id` | No | — |
+| POST | `/temporadas` | Sí | `{ nombre, anio? }` |
+| POST | `/categorias` | Sí | `{ nombre }` |
+| POST | `/estadios` | Sí | `{ nombre, direccion? }` |
+| PUT | `/{recurso}/:id` | Sí | campos parciales |
+| DELETE | `/{recurso}/:id` | Sí | — |
+
+### Ligas
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/ligas` | No | Listar todas las ligas |
-| GET | `/api/ligas/:id` | No | Obtener liga por ID |
-| POST | `/api/ligas` | Sí | Crear liga |
-| PUT | `/api/ligas/:id` | Sí | Actualizar liga |
-| DELETE | `/api/ligas/:id` | Sí | Eliminar liga |
+| GET | `/ligas` | No | Listar ligas (incluye Temporada y Categoría). Query opcional `?idCategoria=` |
+| GET | `/ligas/activa` | No | Devuelve la liga activa con más equipos inscriptos |
+| GET | `/ligas/:id` | No | Obtener liga por ID |
+| POST | `/ligas` | Sí | Crear liga. Body: `{ nombre, idTemporada, idCategoria, descripcion? }` |
+| PUT | `/ligas/:id` | Sí | Actualizar liga |
+| DELETE | `/ligas/:id` | Sí | Eliminar liga (409 si tiene partidos) |
+
+**Inscripciones (Participación)**
+
+| Método | Ruta | Auth | Descripción |
+|--------|------|------|-------------|
+| GET | `/ligas/:id/participaciones` | No | Equipos inscriptos en la liga |
+| POST | `/ligas/:id/participaciones` | Sí | Inscribir equipo. Body: `{ idEquipo }` |
+| DELETE | `/ligas/:id/participaciones/:idEquipo` | Sí | Desinscribir (409 si tiene partidos en la liga) |
+
+**Plantel (jugadores por equipo en la liga)**
+
+| Método | Ruta | Auth | Descripción |
+|--------|------|------|-------------|
+| GET | `/ligas/:id/plantel` | No | Plantel completo de la liga |
+| POST | `/ligas/:id/plantel` | Sí | Agregar jugador. Body: `{ idJugador, idEquipo, numero? }` |
+| PUT | `/ligas/:id/plantel/:idJugador` | Sí | Cambiar dorsal. Body: `{ numero }` |
+| DELETE | `/ligas/:id/plantel/:idJugador` | Sí | Quitar jugador del plantel |
+
+**Fixture, playoffs y ciclo de vida**
+
+| Método | Ruta | Auth | Descripción |
+|--------|------|------|-------------|
+| POST | `/ligas/:id/fixture` | Sí | Generar fase de liga (round-robin). Body: `{ fecha, hora, idEstadio, diasEntreFechas? }` |
+| POST | `/ligas/:id/playoffs` | Sí | Generar 1ª ronda de playoffs (tras completar la fase de liga). Body: `{ fecha, hora, idEstadio }` |
+| POST | `/ligas/:id/clonar` | Sí | Clonar liga (copia inscripciones y planteles con stats en 0). Body: `{ nombre, idTemporada, idCategoria, descripcion? }` |
+| POST | `/ligas/:id/finalizar` | Sí | Cerrar liga: determina campeón y actualiza `torneosJugados`/`torneosGanados` |
 
 ### Equipos
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/equipos` | No | Listar todos los equipos |
-| GET | `/api/equipos/:id` | No | Vista detallada: equipo con `Jugadors`, `partidosLocal`, `partidosVisitante`, `partidosJugados` y `partidosPendientes` (estos dos últimos combinan ambas condiciones, cada partido marcado con `condicion: "Local"\|"Visitante"`) |
-| POST | `/api/equipos` | Sí | Crear equipo |
-| PUT | `/api/equipos/:id` | Sí | Actualizar nombre/entrenador |
-| DELETE | `/api/equipos/:id` | Sí | Eliminar equipo (falla si tiene partidos) |
+| GET | `/equipos` | No | Listar equipos (orden alfabético) |
+| GET | `/equipos/:id` | No | Detalle: equipo con sus `Participacions` (una por liga) y `partidosJugados`/`partidosPendientes` (cada partido con `condicion: "Local"\|"Visitante"`) |
+| POST | `/equipos` | Sí | Crear equipo. Body: `{ nombre, entrenador }` |
+| PUT | `/equipos/:id` | Sí | Actualizar nombre/entrenador |
+| DELETE | `/equipos/:id` | Sí | Eliminar (409 si tiene partidos, participaciones o planteles) |
 
 ### Jugadores
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/jugadores` | No | Listar todos los jugadores |
-| GET | `/api/jugadores/:id` | No | Obtener jugador por ID |
-| POST | `/api/jugadores` | Sí | Crear jugador |
-| PUT | `/api/jugadores/:id` | Sí | Actualizar jugador |
-| DELETE | `/api/jugadores/:id` | Sí | Eliminar jugador |
+| GET | `/jugadores` | No | Listar jugadores (orden alfabético) con su historial de planteles y edad. Query opcional `?idCategoria=` |
+| GET | `/jugadores/:id` | No | Detalle con historial + estadísticas agregadas (totales, promedios, valoración). Query opcional `?idTemporada=` |
+| POST | `/jugadores` | Sí | Crear jugador. Body: `{ nombre, apellido, fechaNacimiento?, altura?, posicion? }` |
+| PUT | `/jugadores/:id` | Sí | Actualizar datos del jugador |
+| DELETE | `/jugadores/:id` | Sí | Eliminar (409 si está en el plantel de alguna liga) |
 
 ### Partidos
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/partidos` | No | Listar partidos ordenados por fecha. Acepta query opcionales: `?estado=pendiente\|jugado`, `?desde=YYYY-MM-DD`, `?hasta=YYYY-MM-DD` (combinables) |
-| GET | `/api/partidos/:id` | No | Obtener partido por ID |
-| POST | `/api/partidos` | Sí | Programar partido (fecha, hora, lugar, equipos) |
-| PUT | `/api/partidos/:id` | Sí | Editar partido (solo si no tiene resultado) |
-| DELETE | `/api/partidos/:id` | Sí | Eliminar partido (solo si no tiene resultado) |
-| POST | `/api/partidos/:id/resultado` | Sí | Cargar resultado y actualizar estadísticas automáticamente |
+| GET | `/partidos` | No | Listar partidos ordenados por fecha/hora. Query opcionales combinables: `?estado=pendiente\|jugado`, `?desde=YYYY-MM-DD`, `?hasta=YYYY-MM-DD`, `?idLiga=` |
+| GET | `/partidos/:id` | No | Detalle del partido (equipos, liga, estadio, estadísticas por jugador) |
+| POST | `/partidos` | Sí | Programar partido. Body: `{ idLiga, fecha, hora, idEstadio, idLocal, idVisitante }` (valida liga activa, estadio y que ambos equipos estén inscriptos) |
+| PUT | `/partidos/:id` | Sí | Editar partido (solo si no tiene resultado) |
+| DELETE | `/partidos/:id` | Sí | Eliminar partido (solo si no tiene resultado) |
+| POST | `/partidos/:id/resultado` | Sí | Cargar/re-cargar resultado. Body: `{ puntosLocal, puntosVisitante, estadisticas?[] }` |
+| DELETE | `/partidos/:id/resultado` | Sí | Revertir el resultado a pendiente (revierte la tabla) |
 
-### Clasificación
+**Body de estadísticas por jugador** (opcional en `POST /partidos/:id/resultado`):
+
+```json
+{
+  "puntosLocal": 85,
+  "puntosVisitante": 72,
+  "estadisticas": [
+    { "idJugador": 1, "puntos": 20, "rebotes": 8, "asistencias": 5, "robos": 2, "tapones": 1, "perdidas": 3, "faltas": 2 }
+  ]
+}
+```
+
+Si la suma de `puntos` por equipo no coincide con el resultado cargado, la respuesta incluye un array `warnings` (no bloquea la carga).
+
+### Clasificación y rankings
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| GET | `/api/clasificacion` | No | Tabla de posiciones ordenada con todos los campos requeridos |
+| GET | `/clasificacion?idLiga=` | No | Tabla de posiciones de la liga (requiere `idLiga`) |
+| GET | `/clasificacion/rankings?idLiga=` | No | Top jugadores de la liga por puntos, rebotes y asistencias |
 
-**Campos de respuesta de `/api/clasificacion`:**
+**Respuesta de `/clasificacion?idLiga=`:**
 ```json
-[
-  {
-    "posicion": 1,
-    "idEquipo": 2,
-    "nombre": "Los Tigres",
-    "puntosTotales": 9,
-    "PJ": 3,
-    "PG": 3,
-    "PE": 0,
-    "PP": 0,
-    "tantosFavor": 250,
-    "tantosEnContra": 210,
-    "diferenciaPuntos": 40
-  }
-]
+{
+  "liga": { "idLiga": 1, "nombre": "Liga de Basquet Juvenil", "estado": "activa" },
+  "tabla": [
+    {
+      "posicion": 1, "idEquipo": 2, "nombre": "Los Tigres",
+      "puntosTotales": 9, "PJ": 3, "PG": 3, "PE": 0, "PP": 0,
+      "tantosFavor": 250, "tantosEnContra": 210, "diferenciaPuntos": 40
+    }
+  ]
+}
 ```
+
+### Health check
+
+| Método | Ruta | Auth | Descripción |
+|--------|------|------|-------------|
+| GET | `/health` | No | `{ "status": "OK", "message": "Backend funcionando correctamente" }` |
+
+---
+
+## Frontend
+
+SPA en React (Vite + Tailwind) que consume la API. Dos zonas:
+
+- **Público** (`/`): Home, Clasificación, Partidos (y detalle), Equipos (y detalle), Jugadores (y detalle).
+- **Admin** (`/admin`, protegido por login): Dashboard, Ligas (+ detalle con inscripciones, plantel, fixture y playoffs), Temporadas, Categorías, Estadios, Equipos, Jugadores y Partidos.
+
+La sesión se maneja con un JWT persistido en `localStorage` (`client/src/lib/auth.jsx`) y todas las llamadas pasan por `client/src/lib/api.js`, cuya URL base se configura con `VITE_API_URL` (default `http://localhost:3000/api`).
+
+Documentación detallada (rutas, capa de API, build) en [`client/README.md`](client/README.md).
 
 ---
 
 ## Seguridad
 
-- **Autenticación JWT**: Las rutas administrativas requieren el header `Authorization: Bearer <token>`. El token expira en 12 horas.
+- **Autenticación JWT**: las rutas de escritura requieren `Authorization: Bearer <token>`. El token expira en 12 horas.
 - **Cifrado de contraseñas**: bcryptjs con salt rounds = 10.
-- **Rate limiting**: Login limitado a 20 intentos por IP cada 15 minutos. Exceder el límite devuelve 429.
-- **CORS restringido**: Solo acepta requests de orígenes en `CORS_ORIGIN` (por defecto `localhost:5173` y `localhost:3000`).
-- **Validación de entradas**: Todos los endpoints usan schemas Zod con `.strict()` — rechaza campos desconocidos y aplica límites de tamaño en todos los strings.
-- **Validación de IDs**: Middleware `validateId` en todas las rutas con `:id` — rechaza IDs no enteros o negativos con 400.
-- **Nombres únicos**: No se puede crear un equipo con un nombre ya existente (409).
-- **Integridad referencial**: FK con `ON DELETE RESTRICT` en partidos impide eliminar equipos con historial de partidos (409).
-- **Transacciones**: La carga de resultados usa `sequelize.transaction()` con `SELECT ... FOR UPDATE` para garantizar consistencia bajo concurrencia.
+- **Rate limiting**:
+  - **Global**: máximo 300 solicitudes por IP cada 15 minutos sobre `/api` (429 al excederse).
+  - **Login**: máximo 20 intentos por IP cada 15 minutos sobre `/api/auth/login` (429).
+- **CORS restringido**: solo acepta orígenes de `CORS_ORIGIN` (default `localhost:5173` y `localhost:3000`). En desarrollo (`NODE_ENV != production`) también acepta cualquier `http://localhost:<puerto>` para tolerar puertos alternativos de Vite.
+- **Validación de entradas**: todos los endpoints usan schemas Zod con `.strict()` — rechazan campos desconocidos y aplican límites de tamaño.
+- **Validación de IDs**: middleware `validateId` en toda ruta con `:id` — rechaza IDs no enteros o negativos con 400.
+- **Integridad referencial**: FKs con `ON DELETE RESTRICT`/`CASCADE` (ver [Modelo de datos](#modelo-de-datos)) que impiden borrados que dejarían datos huérfanos o corromperían el historial (409).
+- **Transacciones**: la carga y reversión de resultados usan `sequelize.transaction()` con `SELECT ... FOR UPDATE` sobre las filas de `Participacion` para garantizar consistencia bajo concurrencia.
 
 ---
 
@@ -261,45 +419,33 @@ El backend sigue una arquitectura MVC estricta: `models/` define las entidades y
 ### Pasos
 
 ```bash
-# 1. Posicionarse en la raíz del proyecto
-
-# 2. Instalar dependencias del backend
+# 1. Backend
 cd server && npm install
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS liga_basquet;"
+cp .env.example .env          # completar JWT_SECRET, DB_PASSWORD, etc.
+npm run seed                  # crea admin + datos demo (seedAdmin + seedLiga)
+npm run dev                   # sincroniza tablas y levanta la API (puerto 3000)
 
-# 3. Crear la base de datos en MySQL
-mysql -u root -p
-> CREATE DATABASE IF NOT EXISTS liga_basquet;
-> EXIT;
-
-# 4. Configurar variables de entorno
-cp .env.example .env
-# Editar .env y completar JWT_SECRET, DB_PASSWORD, etc.
-
-# 5. Cargar datos iniciales (una sola vez)
-npm run seed
-# Equivalente a:
-#   node scripts/seedAdmin.js
-#   node scripts/seedLiga.js
-
-# 6. Levantar el backend (sincroniza tablas automáticamente)
-npm run dev
+# 2. Frontend
+cd client && npm install
+npm run dev                   # Vite dev server (puerto 5173)
 ```
 
 - **Backend:** `http://localhost:3000`
+- **Frontend:** `http://localhost:5173`
 
 ### Cambio de rama con cambios de schema
 
-`sequelize.sync()` (que corre al iniciar el server) **crea tablas nuevas pero no altera columnas de tablas existentes**. Si traés cambios de schema desde otra rama (por ejemplo cuando se introducen `Participacion`/`Plantel` o se mueven stats entre tablas), la DB local va a quedar mezclada: columnas viejas residuales en una tabla + tablas nuevas vacías. Síntoma típico: la clasificación devuelve todo en `0` aunque haya partidos jugados.
+`sequelize.sync()` (que corre al iniciar el server) **crea tablas nuevas pero no altera columnas de tablas existentes**. Si traés cambios de schema desde otra rama, la DB local puede quedar mezclada (columnas viejas + tablas nuevas vacías). Síntoma típico: la clasificación devuelve todo en `0` aunque haya partidos jugados, o errores `Unknown column`.
 
 Solución: dropear y recrear la DB antes de levantar el server.
 
 ```bash
 mysql -u root -p -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
-npm run seed
-npm run dev
+cd server && npm run seed && npm run dev
 ```
 
-Aplicá este paso cada vez que hagas `git pull` o `git checkout` sobre una rama que toque modelos (`server/models/*.js`).
+Aplicá este paso cada vez que hagas `git pull`/`git checkout` sobre una rama que toque `server/models/*.js`. Alternativa rápida para desarrollo: `node scripts/reseed.js` limpia y recarga los datos demo (nunca correr en producción).
 
 ---
 
@@ -321,7 +467,7 @@ ADMIN_PASSWORD=adminpassword
 CORS_ORIGIN=http://localhost:5173,http://localhost:3000
 ```
 
-La descripción completa de cada variable está en `server/.env.example`.
+La descripción completa de cada variable está en `server/.env.example`. El frontend usa opcionalmente `VITE_API_URL` (ver `client/.env.example`).
 
 **Credenciales de prueba (entorno de evaluación):**
 - Usuario: `admin`
@@ -331,111 +477,63 @@ La descripción completa de cada variable está en `server/.env.example`.
 
 ## Cómo probar con Postman
 
-Postman es un cliente HTTP para probar APIs. La colección y el environment están versionados en `postman/`.
+Postman es un cliente HTTP para probar APIs. La colección y el environment están versionados en `postman/` (detalle en [`postman/README.md`](postman/README.md)).
 
 ### Configuración inicial
 
 1. Instalar **Postman** (desktop o extensión web).
 2. **Import** → seleccionar `postman/liga-basquet.postman_collection.json` y `postman/liga-basquet.postman_environment.json`.
-3. En el dropdown de environments (arriba a la derecha) → seleccionar `liga-basquet (local)`.
-4. La variable `token` se setea automáticamente al correr el request `[OK] POST /auth/login — admin (extrae token)` del folder `1. Auth`.
+3. En el dropdown de environments → seleccionar `liga-basquet (local)`.
+4. La variable `token` se setea automáticamente al correr el request de login del folder `1. Auth`.
 
-Para correr toda la colección end-to-end: click derecho sobre la colección → **Run collection**. Todos los requests deben pasar (verde).
+Para correr toda la colección: click derecho sobre la colección → **Run collection**.
 
 ### Por CLI con Newman
-
-Si preferís validar la colección sin abrir Postman (útil en CI o para evaluación rápida):
 
 ```bash
 cd postman
 npx --yes newman@6 run liga-basquet.postman_collection.json -e liga-basquet.postman_environment.json
 ```
 
-Exit code `0` = todos los assertions OK. La colección cubre **87 requests / 8 folders** sobre los 6 recursos de la API más smoke test, autenticación y clasificación.
+Exit code `0` = todos los assertions OK.
 
-### Re-ejecución sobre la misma DB
-
-La colección deja datos en la DB (ligas, equipos, jugadores, partido con resultado). Los nombres incluyen `{{$timestamp}}` para evitar 409 de duplicado, así que se puede re-correr sin limpiar. Si querés ejecutarla sobre una base limpia:
+### Re-ejecución sobre una base limpia
 
 ```bash
 mysql -u root -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
 cd server && npm run seed   # vuelve a crear admin + datos demo
 ```
 
-### Si algún test falla
-
-| Síntoma | Diagnóstico |
-|---------|-------------|
-| `[OK] ...` con 4xx/5xx | Bug en el backend o el test asume una shape de response que cambió. Comparar con el response real (`curl ...` directo). |
-| `[FAIL 4xx] ...` con 200 | Regresión: el backend dejó de validar algo que antes validaba. |
-| 401 generalizado | El token expiró (12h) o el extract del login falló. Re-correr desde el folder `1. Auth`. |
-| 500 con "Unknown column" en logs | DB con schema viejo. `DROP DATABASE` y recrear, después `npm run seed` y reintentar. |
-
-### Flujo básico de prueba
-
-**Paso 1 — Verificar que el servidor responde:**
-```
-GET http://localhost:3000/api/health
-→ 200 {"status":"OK"}
-```
-
-**Paso 2 — Login y guardar token:**
-```
-POST http://localhost:3000/api/auth/login
-Headers: Content-Type: application/json
-Body: {"usuario":"admin","password":"adminpassword"}
-→ Copiar el valor de "token" y pegarlo en la variable {{token}} del entorno
-```
-
-**Paso 3 — Crear un equipo:**
-```
-POST http://localhost:3000/api/equipos
-Headers: Authorization: Bearer {{token}}
-Body: {"nombre":"Los Tigres","entrenador":"Juan Perez"}
-→ 201 con el equipo creado
-```
-
-**Paso 4 — Programar un partido:**
-```
-POST http://localhost:3000/api/partidos
-Headers: Authorization: Bearer {{token}}
-Body: {"fecha":"2026-05-15","hora":"19:00","lugar":"Estadio Municipal","idLocal":1,"idVisitante":2}
-→ 201 con el partido y equipos embebidos
-```
-
-**Paso 5 — Cargar resultado:**
-```
-POST http://localhost:3000/api/partidos/1/resultado
-Headers: Authorization: Bearer {{token}}
-Body: {"puntosLocal":85,"puntosVisitante":72}
-→ 200 con partido actualizado y estadísticas de ambos equipos
-```
-
-**Paso 6 — Ver clasificación:**
-```
-GET http://localhost:3000/api/clasificacion
-→ 200 array ordenado por posición
-```
-
 ---
 
 ## Comportamiento ante errores
 
-| Situación | Código | Respuesta |
-|-----------|--------|-----------|
-| Ruta protegida sin token | 401 | `{"error":"Autenticación requerida"}` |
-| Header mal formado (no Bearer) | 401 | `{"error":"Formato de autorización inválido. Use Bearer <token>"}` |
-| Token inválido o expirado | 403 | `{"error":"Token inválido o expirado"}` |
-| Demasiados intentos de login | 429 | `{"error":"Demasiados intentos de login. Intentá de nuevo en 15 minutos."}` |
-| ID no es un entero positivo en la URL | 400 | `{"error":"El ID debe ser un entero positivo"}` |
-| Recurso no encontrado | 404 | `{"error":"... no encontrado"}` |
-| Body inválido, campos faltantes o campos extra | 400 | `{"errors":[...]}` |
-| idEquipo/idLocal/idVisitante inexistente | 400 | `{"error":"El equipo ... no existe"}` |
-| Nombre de equipo duplicado | 409 | `{"error":"Ya existe un equipo con ese nombre"}` |
-| Equipo con partidos asociados (DELETE) | 409 | `{"error":"No se puede eliminar el equipo: tiene N partido(s) asociado(s)"}` |
-| Partido con resultado ya cargado (PUT/DELETE) | 400 | `{"error":"No se puede modificar/eliminar un partido con resultado cargado"}` |
-| Re-carga de resultado (POST resultado con resultado previo) | 200 | Stats anteriores revertidas y nuevas aplicadas atómicamente |
-| Local = Visitante en partido | 400 | `{"error":"Un equipo no puede jugar contra sí mismo"}` |
+| Situación | Código | Respuesta (`error`) |
+|-----------|--------|----------|
+| Ruta protegida sin token | 401 | `Autenticación requerida` |
+| Header mal formado (no Bearer) | 401 | `Formato de autorización inválido. Use Bearer <token>` |
+| Token inválido o expirado | 403 | `Token inválido o expirado` |
+| Demasiados intentos de login | 429 | `Demasiados intentos de login. Intentá de nuevo en 15 minutos.` |
+| Límite global de solicitudes | 429 | `Demasiadas solicitudes. Intentá de nuevo más tarde.` |
+| ID no entero positivo en la URL | 400 | `El ID debe ser un entero positivo` |
+| Recurso no encontrado | 404 | `... no encontrado` |
+| Body inválido, campos faltantes o extra | 400 | `{ "errors": [...] }` (detalle Zod) |
+| Liga duplicada (misma temporada+categoría) | 409 | `Ya existe una liga para esa temporada y categoría` |
+| Nombre de equipo duplicado | 409 | `Ya existe un equipo con ese nombre` |
+| Equipo/jugador con dependencias (DELETE) | 409 | mensaje específico según la dependencia |
+| Crear partido en liga finalizada | 400 | `No se pueden crear partidos en una liga finalizada` |
+| Equipo no inscripto al programar partido | 400 | `El equipo local/visitante no está inscripto en esta liga` |
+| Partido con resultado (PUT/DELETE) | 400 | `No se puede modificar/eliminar un partido con resultado cargado` |
+| Re-carga de resultado | 200 | Stats anteriores revertidas y nuevas aplicadas atómicamente |
+| Local = Visitante en partido | 400 | `Un equipo no puede jugar contra sí mismo` |
+| Empate en playoff | 400 | `Un partido de playoff no puede terminar empatado` |
+| Partido sin liga asignada (DB migrada) | 422 | `Este partido no tiene liga asignada...` |
+
+---
+
+## Plan de Pruebas
+
+El plan de pruebas manual de la API está en [`testplan.md`](testplan.md). La verificación automatizada end-to-end vive en la colección Postman/Newman (ver [Cómo probar con Postman](#cómo-probar-con-postman)).
 
 ---
 

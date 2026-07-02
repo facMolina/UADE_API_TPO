@@ -1,47 +1,98 @@
 erDiagram
-    ligas ||--o{ equipos : idLiga
-    equipos ||--o{ jugadores : idEquipo
+    temporadas ||--o{ ligas : idTemporada
+    categorias ||--o{ ligas : idCategoria
+    ligas ||--o{ partidos : idLiga
+    estadios ||--o{ partidos : idEstadio
     equipos ||--o{ partidos : "idLocal / idVisitante"
+    ligas ||--o{ participaciones : idLiga
+    equipos ||--o{ participaciones : idEquipo
+    ligas ||--o{ plantel : idLiga
+    equipos ||--o{ plantel : idEquipo
+    jugadores ||--o{ plantel : idJugador
+    partidos ||--o{ estadisticas_partido : idPartido
+    jugadores ||--o{ estadisticas_partido : idJugador
 
+    temporadas {
+        INTEGER idTemporada PK
+        VARCHAR nombre UK
+        INTEGER anio
+    }
+    categorias {
+        INTEGER idCategoria PK
+        VARCHAR nombre UK
+    }
+    estadios {
+        INTEGER idEstadio PK
+        VARCHAR nombre
+        VARCHAR direccion
+    }
+    usuarios {
+        INTEGER idUsuario PK
+        VARCHAR usuario UK
+        VARCHAR password_hash
+    }
     ligas {
         INTEGER idLiga PK
         VARCHAR nombre
-        VARCHAR temporada
+        INTEGER idTemporada FK
+        INTEGER idCategoria FK
         TEXT descripcion
+        ENUM estado
     }
     equipos {
         INTEGER idEquipo PK
-        INTEGER idLiga FK
         VARCHAR nombre
         VARCHAR entrenador
+    }
+    jugadores {
+        INTEGER idJugador PK
+        VARCHAR nombre
+        VARCHAR apellido
+        DATE fechaNacimiento
+        INTEGER altura
+        ENUM posicion
+        INTEGER torneosJugados
+        INTEGER torneosGanados
+    }
+    partidos {
+        INTEGER idPartido PK
+        INTEGER idLiga FK
+        INTEGER idEstadio FK
+        INTEGER idLocal FK
+        INTEGER idVisitante FK
+        DATE fecha
+        TIME hora
+        INTEGER puntosLocal
+        INTEGER puntosVisitante
+        ENUM fase
+        INTEGER ordenLlave
+    }
+    participaciones {
+        INTEGER idLiga PK,FK
+        INTEGER idEquipo PK,FK
+        INTEGER partidosJugados
         INTEGER partidosGanados
         INTEGER partidosEmpatados
         INTEGER partidosPerdidos
-        INTEGER partidosJugados
         INTEGER puntosFavor
         INTEGER puntosEnContra
         INTEGER puntosTotales
         INTEGER diferenciaPuntos
     }
-    jugadores {
-        INTEGER idJugador PK
+    plantel {
+        INTEGER idLiga PK,FK
+        INTEGER idJugador PK,FK
         INTEGER idEquipo FK
-        VARCHAR nombre
-        VARCHAR apellido
-        VARCHAR categoria
+        INTEGER numero
     }
-    partidos {
-        INTEGER idPartido PK
-        INTEGER idLocal FK
-        INTEGER idVisitante FK
-        DATE fecha
-        TIME hora
-        VARCHAR lugar
-        INTEGER puntosLocal
-        INTEGER puntosVisitante
-    }
-    usuarios {
-        INTEGER idUsuario PK
-        VARCHAR usuario
-        VARCHAR password_hash
+    estadisticas_partido {
+        INTEGER idPartido PK,FK
+        INTEGER idJugador PK,FK
+        INTEGER puntos
+        INTEGER rebotes
+        INTEGER asistencias
+        INTEGER robos
+        INTEGER tapones
+        INTEGER perdidas
+        INTEGER faltas
     }
