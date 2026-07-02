@@ -9,6 +9,7 @@ import {
   Loader2,
   ClipboardEdit,
   MapPin,
+  Search,
 } from 'lucide-react'
 import {
   getPartidos,
@@ -102,6 +103,7 @@ export function AdminPartidos() {
   // Filtros
   const [estadoFilter, setEstadoFilter] = useState('todos')
   const [ligaFilter, setLigaFilter] = useState('todas')
+  const [equipoFilter, setEquipoFilter] = useState('')
 
   // Modal crear/editar
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -153,8 +155,14 @@ export function AdminPartidos() {
     if (estadoFilter === 'pendientes' && p.puntosLocal !== null) return false
     if (estadoFilter === 'jugados' && p.puntosLocal === null) return false
     if (ligaFilter !== 'todas' && p.idLiga !== Number(ligaFilter)) return false
+    if (equipoFilter.trim() !== '') {
+      const q = equipoFilter.trim().toLowerCase()
+      const local = p.equipoLocal?.nombre?.toLowerCase() || ''
+      const visitante = p.equipoVisitante?.nombre?.toLowerCase() || ''
+      if (!local.includes(q) && !visitante.includes(q)) return false
+    }
     return true
-  }), [partidos, estadoFilter, ligaFilter])
+  }), [partidos, estadoFilter, ligaFilter, equipoFilter])
 
   const loadEquiposDeLiga = useCallback((idLiga) => {
     setLoadingEquipos(true)
@@ -439,19 +447,30 @@ export function AdminPartidos() {
             <TabsTrigger value="jugados">Jugados</TabsTrigger>
           </TabsList>
         </Tabs>
-        <Select value={ligaFilter} onValueChange={setLigaFilter}>
-          <SelectTrigger className="w-full sm:w-56">
-            <SelectValue placeholder="Liga" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todas">Todas las ligas</SelectItem>
-            {ligas.map(l => (
-              <SelectItem key={l.idLiga} value={String(l.idLiga)}>
-                {l.nombre} · {l.Temporada?.nombre}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative w-full sm:w-56">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por equipo..."
+              value={equipoFilter}
+              onChange={e => setEquipoFilter(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select value={ligaFilter} onValueChange={setLigaFilter}>
+            <SelectTrigger className="w-full sm:w-56">
+              <SelectValue placeholder="Liga" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas las ligas</SelectItem>
+              {ligas.map(l => (
+                <SelectItem key={l.idLiga} value={String(l.idLiga)}>
+                  {l.nombre} · {l.Temporada?.nombre}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <Card className="py-0 overflow-hidden">
