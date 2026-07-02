@@ -536,6 +536,23 @@ const revertirResultado = async (req, res) => {
 
     const esFaseLiga = partido.fase === 'liga';
 
+    if (!esFaseLiga) {
+      const siguiente = FASE_SIGUIENTE[partido.fase];
+      if (siguiente) {
+        const rondaSiguienteGenerada = await Partido.count({
+          where: { idLiga: partido.idLiga, fase: siguiente },
+          transaction: t,
+        });
+        if (rondaSiguienteGenerada > 0) {
+          await t.rollback();
+          t = null;
+          return res.status(409).json({
+            error: `Ya se generó la ronda de ${siguiente} a partir de este resultado. Revertí primero los partidos de esa ronda.`,
+          });
+        }
+      }
+    }
+
     if (esFaseLiga) {
       const partLocal = await Participacion.findOne({
         where: { idLiga: partido.idLiga, idEquipo: partido.idLocal },
