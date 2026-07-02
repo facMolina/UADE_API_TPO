@@ -72,12 +72,12 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 
 | Capa | Tecnología | Versión |
 |------|-----------|---------|
-| Librería UI | React | 18.2+ |
+| Librería UI | React | 19.2+ |
 | Bundler / dev server | Vite | 5.4+ |
 | Ruteo | react-router-dom | 6.18+ |
 | Estilos | Tailwind CSS | 4.2+ |
 | Componentes | shadcn/ui (Radix + Tailwind) | — |
-| Íconos | lucide-react | 0.294+ |
+| Íconos | lucide-react | 1.18+ |
 
 ### Estructura del proyecto
 
@@ -533,7 +533,7 @@ cd server && npm run seed   # vuelve a crear admin + datos demo
 
 ## Plan de Pruebas
 
-El plan de pruebas manual de la API está en [`testplan.md`](testplan.md). La verificación automatizada end-to-end vive en la colección Postman/Newman (ver [Cómo probar con Postman](#cómo-probar-con-postman)).
+El plan de pruebas manual de la API está en [`testplan.md`](testplan.md). La verificación automatizada end-to-end vive en la colección Postman/Newman (ver [Cómo probar con Postman](#cómo-probar-con-postman)), pero esa colección está desactualizada respecto al modelo actual — ver [`postman/README.md`](postman/README.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # Frontend — Liga de Básquet
 
-SPA en **React 18 + Vite + Tailwind CSS 4** que consume la API REST del backend (`../server`). Ofrece una zona pública de consulta y un panel de administración protegido por login.
+SPA en **React 19 + Vite + Tailwind CSS 4** que consume la API REST del backend (`../server`). Ofrece una zona pública de consulta y un panel de administración protegido por login.
 
 ---
 
@@ -8,7 +8,7 @@ SPA en **React 18 + Vite + Tailwind CSS 4** que consume la API REST del backend 
 
 | Área | Tecnología |
 |------|-----------|
-| Librería UI | React 18 |
+| Librería UI | React 19 |
 | Bundler / dev server | Vite 5 |
 | Ruteo | react-router-dom 6 |
 | Estilos | Tailwind CSS 4 (`@tailwindcss/postcss`) |
