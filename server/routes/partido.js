@@ -10,5 +10,6 @@ router.post('/', authenticateJWT, partidoController.create);
 router.put('/:id', validateId, authenticateJWT, partidoController.update);
 router.delete('/:id', validateId, authenticateJWT, partidoController.destroy);
 router.post('/:id/resultado', validateId, authenticateJWT, partidoController.cargarResultado);
+router.delete('/:id/resultado', validateId, authenticateJWT, partidoController.revertirResultado);
 
 module.exports = router;

@@ -507,4 +507,96 @@ const cargarResultado = async (req, res) => {
   }
 };
 
-module.exports = { getAll, getById, create, update, destroy, cargarResultado };
+const revertirResultado = async (req, res) => {
+  let t;
+
+  try {
+    t = await sequelize.transaction();
+
+    const partido = await Partido.findByPk(req.params.id, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!partido) {
+      await t.rollback();
+      t = null;
+      return res.status(404).json({ error: 'Partido no encontrado' });
+    }
+
+    if (partido.puntosLocal === null) {
+      await t.rollback();
+      t = null;
+      return res.status(400).json({ error: 'El partido no tiene resultado cargado' });
+    }
+
+    if (!partido.idLiga) {
+      await t.rollback();
+      t = null;
+      return res.status(422).json({
+        error: 'Este partido no tiene liga asignada. Actualizalo directamente en la DB antes de continuar.',
+      });
+    }
+
+    const esFaseLiga = partido.fase === 'liga';
+
+    if (esFaseLiga) {
+      const partLocal = await Participacion.findOne({
+        where: { idLiga: partido.idLiga, idEquipo: partido.idLocal },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      const partVisitante = await Participacion.findOne({
+        where: { idLiga: partido.idLiga, idEquipo: partido.idVisitante },
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+
+      if (!partLocal || !partVisitante) {
+        await t.rollback();
+        t = null;
+        return res.status(409).json({ error: 'Uno o ambos equipos no están inscriptos en la liga de este partido' });
+      }
+
+      // Revertir stats del resultado actual en Participacion (misma lógica que en cargarResultado).
+      const oldLocalPG = partido.puntosLocal > partido.puntosVisitante ? 1 : 0;
+      const oldLocalPE = partido.puntosLocal === partido.puntosVisitante ? 1 : 0;
+      const oldLocalPP = partido.puntosLocal < partido.puntosVisitante ? 1 : 0;
+      const oldVisitantePG = partido.puntosVisitante > partido.puntosLocal ? 1 : 0;
+      const oldVisitantePE = oldLocalPE;
+      const oldVisitantePP = partido.puntosVisitante < partido.puntosLocal ? 1 : 0;
+
+      await partLocal.update({
+        partidosGanados: partLocal.partidosGanados - oldLocalPG,
+        partidosEmpatados: partLocal.partidosEmpatados - oldLocalPE,
+        partidosPerdidos: partLocal.partidosPerdidos - oldLocalPP,
+        puntosFavor: partLocal.puntosFavor - partido.puntosLocal,
+        puntosEnContra: partLocal.puntosEnContra - partido.puntosVisitante,
+        puntosTotales: partLocal.puntosTotales - (oldLocalPG * 3 + oldLocalPE),
+        partidosJugados: partLocal.partidosJugados - 1,
+        diferenciaPuntos: partLocal.diferenciaPuntos - (partido.puntosLocal - partido.puntosVisitante),
+      }, { transaction: t });
+
+      await partVisitante.update({
+        partidosGanados: partVisitante.partidosGanados - oldVisitantePG,
+        partidosEmpatados: partVisitante.partidosEmpatados - oldVisitantePE,
+        partidosPerdidos: partVisitante.partidosPerdidos - oldVisitantePP,
+        puntosFavor: partVisitante.puntosFavor - partido.puntosVisitante,
+        puntosEnContra: partVisitante.puntosEnContra - partido.puntosLocal,
+        puntosTotales: partVisitante.puntosTotales - (oldVisitantePG * 3 + oldVisitantePE),
+        partidosJugados: partVisitante.partidosJugados - 1,
+        diferenciaPuntos: partVisitante.diferenciaPuntos - (partido.puntosVisitante - partido.puntosLocal),
+      }, { transaction: t });
+    }
+
+    await partido.update({ puntosLocal: null, puntosVisitante: null }, { transaction: t });
+
+    await t.commit();
+    t = null;
+
+    const partidoFinal = await Partido.findByPk(partido.idPartido, { include });
+    res.json(partidoFinal);
+  } catch (error) {
+    if (t) await t.rollback();
+    console.error('Error al revertir resultado:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { getAll, getById, create, update, destroy, cargarResultado, revertirResultado };
