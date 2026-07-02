@@ -125,6 +125,7 @@ const getAll = async (req, res) => {
   try {
     const jugadores = await Jugador.findAll({
       include: [includePlantel(ligaWhere)],
+      order: [['nombre', 'ASC'], ['apellido', 'ASC']],
     });
     res.json(jugadores.map(conEdad));
   } catch (error) {
