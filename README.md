@@ -9,6 +9,24 @@ El proyecto es un **monorepo** con dos aplicaciones independientes:
 
 ---
 
+## 📚 Mapa de documentación
+
+La documentación está dividida en **doc operativa** (dentro del repo, para
+desarrollar) y un **informe técnico** (entregable, con la justificación de diseño):
+
+| Querés… | Andá a |
+|---------|--------|
+| Levantar y probar todo rápido | [Inicio rápido](#inicio-rápido) (abajo) |
+| El contrato de la API (endpoints, bodies, errores) | [API Reference](#api-reference) (en este README) |
+| El modelo de datos (tablas, campos, relaciones) | [Modelo de datos](#modelo-de-datos) (en este README) |
+| Trabajar el **backend** (scripts, estructura MVC, seeds) | [`server/README.md`](server/README.md) |
+| Trabajar el **frontend** (rutas, capa de API, build) | [`client/README.md`](client/README.md) |
+| Entender el **porqué** del diseño (arquitectura, seguridad, motor de resultados) y un **manual de uso paso a paso** | [`informe/informe-tecnico.md`](informe/informe-tecnico.md) — informe entregable |
+| Probar la API a mano | [`testplan.md`](testplan.md) · [`postman/README.md`](postman/README.md) |
+| Ver los diagramas (arquitectura, DER, relacional, secuencia) | [`docs/diagrams/`](docs/diagrams/) |
+
+---
+
 ## Inicio rápido
 
 Pre-requisitos: Node 18+, MySQL 8+, npm.
@@ -29,6 +47,8 @@ npm run dev                  # SPA en http://localhost:5173
 - API health check: http://localhost:3000/api/health
 - Frontend: http://localhost:5173 · Panel admin: http://localhost:5173/admin
 - Login admin: `admin` / `adminpassword`
+
+> **Windows:** los comandos usan sintaxis Unix. `cp .env.example .env` → en PowerShell es `Copy-Item .env.example .env` (o `copy` en cmd). `mysql`, `npm`, `npx` y `git` funcionan igual si están en el `PATH`. Alternativamente, usar Git Bash o WSL para copiar y pegar los bloques tal cual.
 
 Detalle completo de instalación, variables de entorno y troubleshooting en [Instalación](#instalación) y [Configuración del entorno](#configuración-del-entorno). La documentación específica del frontend está en [`client/README.md`](client/README.md).
 
@@ -103,7 +123,7 @@ tpo-liga-basquet/
 ├── docs/diagrams/             # Diagramas Mermaid (.mmd) + PNG renderizados
 ├── postman/                   # Colección end-to-end (Postman + Newman)
 ├── specs/                     # Especificaciones por issue
-├── documentacion-tecnica.md   # Documento técnico (arquitectura, seguridad, motor de resultados)
+├── informe/                   # Informe técnico entregable (arquitectura, seguridad, motor de resultados, manual de uso)
 └── testplan.md                # Plan de pruebas manual de la API
 ```
 
