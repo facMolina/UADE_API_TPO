@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import { getJugadores, getCategorias } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
+import { Input } from '@/components/ui/input'
 import { useDocumentTitle } from '@/lib/utils'
 
 export function Jugadores() {
@@ -10,6 +12,7 @@ export function Jugadores() {
   const [jugadores, setJugadores] = useState([])
   const [categorias, setCategorias] = useState([])
   const [categoriaFilter, setCategoriaFilter] = useState('todas')
+  const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -35,6 +38,10 @@ export function Jugadores() {
   useEffect(() => {
     fetchJugadores()
   }, [categoriaFilter])
+
+  const jugadoresFiltrados = jugadores.filter(j =>
+    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase())
+  )
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -70,6 +77,16 @@ export function Jugadores() {
         </div>
       </div>
 
+      <div className="relative max-w-sm mb-8">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
+        <Input
+          placeholder="Buscar por nombre o apellido..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          className="pl-9 bg-[#18181b] border-[#27272a] text-[#fafafa] placeholder:text-[#71717a]"
+        />
+      </div>
+
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -86,13 +103,13 @@ export function Jugadores() {
           message="Ocurrió un error de conexión al buscar el directorio de jugadores."
           onRetry={fetchJugadores}
         />
-      ) : jugadores.length === 0 ? (
+      ) : jugadoresFiltrados.length === 0 ? (
         <div className="text-center py-16 bg-[#18181b] rounded-2xl border border-[#27272a]">
           <p className="text-[#71717a] text-lg">No hay jugadores que coincidan con el filtro seleccionado.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {jugadores.map(jugador => (
+          {jugadoresFiltrados.map(jugador => (
             <Link
               key={jugador.idJugador}
               to={`/jugadores/${jugador.idJugador}`}
