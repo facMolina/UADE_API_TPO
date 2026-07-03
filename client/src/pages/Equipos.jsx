@@ -78,26 +78,28 @@ export function Equipos() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm scroll-fade-x">
-          <button
-            onClick={() => handleCategoriaChange('todas')}
-            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
-              categoriaFilter === 'todas' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
-            }`}
-          >
-            Todas
-          </button>
-          {categorias.map(c => (
+        <div className="relative scroll-fade-x">
+          <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
             <button
-              key={c.idCategoria}
-              onClick={() => handleCategoriaChange(String(c.idCategoria))}
+              onClick={() => handleCategoriaChange('todas')}
               className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
-                categoriaFilter === String(c.idCategoria) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                categoriaFilter === 'todas' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
               }`}
             >
-              {c.nombre}
+              Todas
             </button>
-          ))}
+            {categorias.map(c => (
+              <button
+                key={c.idCategoria}
+                onClick={() => handleCategoriaChange(String(c.idCategoria))}
+                className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                  categoriaFilter === String(c.idCategoria) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                }`}
+              >
+                {c.nombre}
+              </button>
+            ))}
+          </div>
         </div>
 
         {categoriaFilter !== 'todas' && (

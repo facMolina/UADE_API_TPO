@@ -62,31 +62,33 @@ export function Partidos() {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm scroll-fade-x">
-          <button
-            onClick={() => setFilter('todos')}
-            className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
-              filter === 'todos' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
-            }`}
-          >
-            Todos
-          </button>
-          <button
-            onClick={() => setFilter('pendiente')}
-            className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
-              filter === 'pendiente' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
-            }`}
-          >
-            Pendientes
-          </button>
-          <button
-            onClick={() => setFilter('jugado')}
-            className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
-              filter === 'jugado' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
-            }`}
-          >
-            Jugados
-          </button>
+        <div className="relative scroll-fade-x w-full md:w-auto">
+          <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full shadow-sm">
+            <button
+              onClick={() => setFilter('todos')}
+              className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
+                filter === 'todos' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+              }`}
+            >
+              Todos
+            </button>
+            <button
+              onClick={() => setFilter('pendiente')}
+              className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
+                filter === 'pendiente' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+              }`}
+            >
+              Pendientes
+            </button>
+            <button
+              onClick={() => setFilter('jugado')}
+              className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
+                filter === 'jugado' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+              }`}
+            >
+              Jugados
+            </button>
+          </div>
         </div>
         </div>
       </div>

@@ -120,26 +120,28 @@ export function JugadorDetalle() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-[#27272a]/50 pb-3">
           <h2 className="text-2xl font-bold text-[#fafafa]">Estadísticas</h2>
           {temporadas.length > 0 && (
-            <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm scroll-fade-x">
-              <button
-                onClick={() => setTemporadaFilter('total')}
-                className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
-                  temporadaFilter === 'total' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
-                }`}
-              >
-                Total
-              </button>
-              {temporadas.map(t => (
+            <div className="relative scroll-fade-x">
+              <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
                 <button
-                  key={t.idTemporada}
-                  onClick={() => setTemporadaFilter(String(t.idTemporada))}
+                  onClick={() => setTemporadaFilter('total')}
                   className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
-                    temporadaFilter === String(t.idTemporada) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                    temporadaFilter === 'total' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
                   }`}
                 >
-                  {t.nombre}
+                  Total
                 </button>
-              ))}
+                {temporadas.map(t => (
+                  <button
+                    key={t.idTemporada}
+                    onClick={() => setTemporadaFilter(String(t.idTemporada))}
+                    className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                      temporadaFilter === String(t.idTemporada) ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+                    }`}
+                  >
+                    {t.nombre}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
