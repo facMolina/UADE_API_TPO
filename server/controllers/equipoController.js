@@ -14,7 +14,7 @@ const equipoUpdateSchema = z.object({
 
 const getAll = async (req, res) => {
   try {
-    const equipos = await Equipo.findAll();
+    const equipos = await Equipo.findAll({ order: [['nombre', 'ASC']] });
     res.json(equipos);
   } catch (error) {
     console.error('Error al obtener equipos:', error);
