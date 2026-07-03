@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getEquipoById, getPlantel } from '@/lib/api'
+import { getEquipoById, getPlantel, getClasificacion } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { MatchCard } from '@/components/MatchCard'
 import { MatchCardSkeleton } from '@/components/MatchCardSkeleton'
 import { useDocumentTitle } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function EquipoDetalle() {
   const { id } = useParams()
   const [team, setTeam] = useState(null)
-  const [stats, setStats] = useState(null)
-  const [roster, setRoster] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+
+  // Temporada elegida (una liga = una temporada+categoría para este equipo)
+  const [idLigaSel, setIdLigaSel] = useState(null)
+  const [roster, setRoster] = useState([])
+  const [posicion, setPosicion] = useState(null)
+  const [loadingTemporada, setLoadingTemporada] = useState(false)
 
   useDocumentTitle(team ? team.nombre : 'Cargando Equipo')
 
@@ -21,17 +26,10 @@ export function EquipoDetalle() {
     setLoading(true)
     setError(null)
     getEquipoById(id)
-      .then(async data => {
-        // Las stats viven en Participacion (una por liga); tomamos la liga activa.
-        const part = data.Participacions?.find(p => p.Liga?.estado === 'activa') || data.Participacions?.[0] || null
-        let plantel = []
-        if (part) {
-          const entries = await getPlantel(part.idLiga)
-          plantel = entries.filter(e => e.idEquipo === Number(id)).map(e => ({ ...e.Jugador, numero: e.numero }))
-        }
+      .then(data => {
         setTeam(data)
-        setStats(part)
-        setRoster(plantel)
+        const activa = data.Participacions?.find(p => p.Liga?.estado === 'activa') || data.Participacions?.[0] || null
+        setIdLigaSel(activa ? activa.idLiga : null)
         setLoading(false)
       })
       .catch(err => {
@@ -43,6 +41,37 @@ export function EquipoDetalle() {
   useEffect(() => {
     fetchTeam()
   }, [id])
+
+  // Participacion (stats de esa temporada) del equipo en la liga elegida
+  const stats = useMemo(
+    () => team?.Participacions?.find(p => p.idLiga === idLigaSel) || null,
+    [team, idLigaSel],
+  )
+
+  // Al cambiar de temporada: recomponer plantel de esa liga + posición en su tabla
+  useEffect(() => {
+    if (!idLigaSel) {
+      setRoster([])
+      setPosicion(null)
+      return
+    }
+    setLoadingTemporada(true)
+    Promise.all([
+      getPlantel(idLigaSel).then(entries =>
+        entries.filter(e => e.idEquipo === Number(id)).map(e => ({ ...e.Jugador, numero: e.numero }))
+      ),
+      getClasificacion(idLigaSel).then(clas => {
+        const idx = clas.tabla.findIndex(t => t.idEquipo === Number(id))
+        return idx === -1 ? null : { puesto: idx + 1, total: clas.tabla.length }
+      }),
+    ])
+      .then(([plantel, pos]) => {
+        setRoster(plantel)
+        setPosicion(pos)
+        setLoadingTemporada(false)
+      })
+      .catch(() => setLoadingTemporada(false))
+  }, [idLigaSel, id])
 
   if (error && !loading) {
     return (
@@ -121,9 +150,37 @@ export function EquipoDetalle() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
         {/* Plantel (Jugadores) */}
         <div className="lg:col-span-1">
-          <h2 className="text-2xl font-bold text-[#fafafa] mb-6 border-b border-[#27272a]/50 pb-3">Plantel</h2>
-          
-          {loading ? (
+          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <h2 className="text-2xl font-bold text-[#fafafa]">Plantel</h2>
+            {!loading && team?.Participacions?.length > 0 && (
+              <Select value={idLigaSel ? String(idLigaSel) : ''} onValueChange={v => setIdLigaSel(Number(v))}>
+                <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Temporada" /></SelectTrigger>
+                <SelectContent>
+                  {team.Participacions.map(p => (
+                    <SelectItem key={p.idLiga} value={String(p.idLiga)}>
+                      {p.Liga?.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {!loading && (
+            <div className="mb-6 pb-6 border-b border-[#27272a]/50">
+              {loadingTemporada ? (
+                <Skeleton className="h-5 w-40" />
+              ) : posicion ? (
+                <p className="text-sm text-[#a1a1aa]">
+                  <span className="font-bold text-[#ffb599]">{posicion.puesto}°</span> de {posicion.total} · {stats?.puntosTotales ?? 0} PTS
+                </p>
+              ) : (
+                <p className="text-sm text-[#71717a]">Sin datos de posición para esta temporada.</p>
+              )}
+            </div>
+          )}
+
+          {loading || loadingTemporada ? (
             <ul className="space-y-3">
               {Array.from({ length: 5 }).map((_, i) => (
                 <li key={i} className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
