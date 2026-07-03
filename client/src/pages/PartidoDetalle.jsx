@@ -148,36 +148,36 @@ export function PartidoDetalle() {
             {partido.Liga?.Temporada?.nombre && <span>{partido.Liga.Temporada.nombre}</span>}
           </div>
 
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 md:gap-8 relative z-10">
-            <Link to={`/equipos/${partido.idLocal}`} className="flex flex-col items-center gap-3 group">
-              <div className={`w-20 h-20 md:w-28 md:h-28 rounded-[1.5rem] flex items-center justify-center text-3xl md:text-4xl font-black border transition-all ${ganoLocal ? 'bg-[#362621] border-[#ffb599]/30 text-[#ffb599]' : 'bg-[#27272a]/50 border-[#3f3f46] text-[#fafafa]'} group-hover:scale-105`}>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 md:gap-8 relative z-10">
+            <Link to={`/equipos/${partido.idLocal}`} className="flex flex-col items-center gap-2 sm:gap-3 group min-w-0">
+              <div className={`w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-[1.5rem] flex items-center justify-center text-xl sm:text-3xl md:text-4xl font-black border transition-all shrink-0 ${ganoLocal ? 'bg-[#362621] border-[#ffb599]/30 text-[#ffb599]' : 'bg-[#27272a]/50 border-[#3f3f46] text-[#fafafa]'} group-hover:scale-105`}>
                 {partido.equipoLocal?.nombre.substring(0, 2).toUpperCase()}
               </div>
-              <span className="font-bold text-[#fafafa] text-center group-hover:text-[#ffb599] transition-colors">{partido.equipoLocal?.nombre}</span>
-              <span className="text-xs text-[#71717a]">Local</span>
+              <span className="font-bold text-[#fafafa] text-center group-hover:text-[#ffb599] transition-colors text-xs sm:text-base w-full truncate px-1">{partido.equipoLocal?.nombre}</span>
+              <span className="text-[10px] sm:text-xs text-[#71717a]">Local</span>
             </Link>
 
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center shrink-0">
               {jugado ? (
-                <div className="flex items-center gap-3 md:gap-4">
-                  <span className={`text-5xl md:text-6xl font-black ${ganoLocal ? 'text-[#ffb599]' : 'text-[#fafafa]'}`}>{partido.puntosLocal}</span>
-                  <span className="text-[#71717a] text-2xl font-light">-</span>
-                  <span className={`text-5xl md:text-6xl font-black ${ganoVisitante ? 'text-[#ffb599]' : 'text-[#fafafa]'}`}>{partido.puntosVisitante}</span>
+                <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4">
+                  <span className={`text-3xl sm:text-5xl md:text-6xl font-black ${ganoLocal ? 'text-[#ffb599]' : 'text-[#fafafa]'}`}>{partido.puntosLocal}</span>
+                  <span className="text-[#71717a] text-lg sm:text-2xl font-light">-</span>
+                  <span className={`text-3xl sm:text-5xl md:text-6xl font-black ${ganoVisitante ? 'text-[#ffb599]' : 'text-[#fafafa]'}`}>{partido.puntosVisitante}</span>
                 </div>
               ) : (
-                <div className="flex items-center justify-center size-14 rounded-full bg-[#27272a]/40 border border-[#3f3f46]/50">
-                  <span className="font-bold text-[#71717a] tracking-widest">VS</span>
+                <div className="flex items-center justify-center size-10 sm:size-14 rounded-full bg-[#27272a]/40 border border-[#3f3f46]/50">
+                  <span className="font-bold text-[#71717a] tracking-widest text-xs sm:text-base">VS</span>
                 </div>
               )}
-              {!jugado && <span className="text-xs text-amber-400 font-semibold mt-3 uppercase tracking-wider">Pendiente</span>}
+              {!jugado && <span className="text-[10px] sm:text-xs text-amber-400 font-semibold mt-2 sm:mt-3 uppercase tracking-wider">Pendiente</span>}
             </div>
 
-            <Link to={`/equipos/${partido.idVisitante}`} className="flex flex-col items-center gap-3 group">
-              <div className={`w-20 h-20 md:w-28 md:h-28 rounded-[1.5rem] flex items-center justify-center text-3xl md:text-4xl font-black border transition-all ${ganoVisitante ? 'bg-[#362621] border-[#ffb599]/30 text-[#ffb599]' : 'bg-[#27272a]/50 border-[#3f3f46] text-[#fafafa]'} group-hover:scale-105`}>
+            <Link to={`/equipos/${partido.idVisitante}`} className="flex flex-col items-center gap-2 sm:gap-3 group min-w-0">
+              <div className={`w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 rounded-[1.5rem] flex items-center justify-center text-xl sm:text-3xl md:text-4xl font-black border transition-all shrink-0 ${ganoVisitante ? 'bg-[#362621] border-[#ffb599]/30 text-[#ffb599]' : 'bg-[#27272a]/50 border-[#3f3f46] text-[#fafafa]'} group-hover:scale-105`}>
                 {partido.equipoVisitante?.nombre.substring(0, 2).toUpperCase()}
               </div>
-              <span className="font-bold text-[#fafafa] text-center group-hover:text-[#ffb599] transition-colors">{partido.equipoVisitante?.nombre}</span>
-              <span className="text-xs text-[#71717a]">Visitante</span>
+              <span className="font-bold text-[#fafafa] text-center group-hover:text-[#ffb599] transition-colors text-xs sm:text-base w-full truncate px-1">{partido.equipoVisitante?.nombre}</span>
+              <span className="text-[10px] sm:text-xs text-[#71717a]">Visitante</span>
             </Link>
           </div>
 
