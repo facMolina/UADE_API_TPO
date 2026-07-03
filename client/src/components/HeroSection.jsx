@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=2090&auto=format&fit=crop'
 
-export function HeroSection() {
+export function HeroSection({ diasRestantesCierre } = {}) {
   return (
     <section className="relative flex items-center justify-center overflow-hidden py-24 md:py-32 lg:py-48 min-h-[80vh]">
       {/* Background layers */}
@@ -26,6 +26,17 @@ export function HeroSection() {
             TEMPORADA OFICIAL
           </span>
         </div>
+
+        {/* Countdown hacia el cierre de la fase de liga (solo si hay dato) */}
+        {diasRestantesCierre != null && (
+          <div className="backdrop-blur-md bg-[#ffb599]/10 border border-[#ffb599]/20 flex gap-2 items-center px-4 py-1.5 rounded-full">
+            <span className="font-semibold text-[#ffb599] text-xs tracking-wide uppercase">
+              {diasRestantesCierre === 0
+                ? 'Cierra hoy'
+                : `Cierra en ${diasRestantesCierre} día${diasRestantesCierre === 1 ? '' : 's'}`}
+            </span>
+          </div>
+        )}
 
         {/* Title */}
         <h1 className="font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-[#a1a1aa] text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-tight m-0 drop-shadow-sm">

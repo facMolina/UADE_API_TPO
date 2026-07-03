@@ -76,6 +76,7 @@ export function Home() {
   const [ligaActiva, setLigaActiva] = useState(null)
   const [tabla, setTabla] = useState([])
   const [loadingTabla, setLoadingTabla] = useState(true)
+  const [diasRestantesCierre, setDiasRestantesCierre] = useState(null)
 
   const fetchMatches = () => {
     setLoading(true)
@@ -100,10 +101,17 @@ export function Home() {
           setLoadingTabla(false)
           return
         }
-        return getClasificacion(liga.idLiga).then(clas => {
-          setTabla(clas.tabla)
-          setLoadingTabla(false)
-        })
+        return Promise.all([
+          getClasificacion(liga.idLiga).then(clas => setTabla(clas.tabla)),
+          getPartidos({ idLiga: liga.idLiga, estado: 'pendiente' }).then(partidos => {
+            const fechasFaseLiga = partidos.filter(p => p.fase === 'liga').map(p => p.fecha)
+            if (fechasFaseLiga.length === 0) return
+            const ultimaFecha = fechasFaseLiga.reduce((max, f) => (f > max ? f : max))
+            const hoy = new Date().toISOString().slice(0, 10)
+            const dias = Math.ceil((new Date(`${ultimaFecha}T00:00:00Z`) - new Date(`${hoy}T00:00:00Z`)) / 86400000)
+            if (dias >= 0) setDiasRestantesCierre(dias)
+          }),
+        ]).finally(() => setLoadingTabla(false))
       })
       .catch(() => {
         setLigaActiva(null)
@@ -118,7 +126,7 @@ export function Home() {
 
   return (
     <>
-      <HeroSection />
+      <HeroSection diasRestantesCierre={diasRestantesCierre} />
 
       {/* Próximos Partidos + tabla de la liga activa */}
       <section className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16">
