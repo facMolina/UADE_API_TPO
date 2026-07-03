@@ -6,12 +6,16 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Input } from '@/components/ui/input'
 import { useDocumentTitle } from '@/lib/utils'
+import { ScrollFade } from '@/components/ScrollFade'
+
+const POSICIONES = ['Base', 'Escolta', 'Alero', 'Ala-Pívot', 'Pívot']
 
 export function Jugadores() {
   useDocumentTitle('Jugadores')
   const [jugadores, setJugadores] = useState([])
   const [categorias, setCategorias] = useState([])
   const [categoriaFilter, setCategoriaFilter] = useState('todas')
+  const [posicionFilter, setPosicionFilter] = useState('todas')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -40,7 +44,8 @@ export function Jugadores() {
   }, [categoriaFilter])
 
   const jugadoresFiltrados = jugadores.filter(j =>
-    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase())
+    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase()) &&
+    (posicionFilter === 'todas' || j.posicion === posicionFilter)
   )
 
   return (
@@ -54,7 +59,7 @@ export function Jugadores() {
           </div>
         </div>
 
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm">
+        <ScrollFade wrapperClassName="w-full md:w-auto" className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full shadow-sm">
           <button
             onClick={() => setCategoriaFilter('todas')}
             className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
@@ -74,17 +79,40 @@ export function Jugadores() {
               {c.nombre}
             </button>
           ))}
-        </div>
+        </ScrollFade>
       </div>
 
-      <div className="relative max-w-sm mb-8">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
-        <Input
-          placeholder="Buscar por nombre o apellido..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="pl-9 bg-[#18181b] border-[#27272a] text-[#fafafa] placeholder:text-[#71717a]"
-        />
+      <div className="flex flex-col sm:flex-row gap-3 mb-8">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#71717a]" />
+          <Input
+            placeholder="Buscar por nombre o apellido..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="pl-9 bg-[#18181b] border-[#27272a] text-[#fafafa] placeholder:text-[#71717a]"
+          />
+        </div>
+        <ScrollFade wrapperClassName="w-full sm:w-auto" className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full shadow-sm">
+          <button
+            onClick={() => setPosicionFilter('todas')}
+            className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+              posicionFilter === 'todas' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+            }`}
+          >
+            Todas
+          </button>
+          {POSICIONES.map(pos => (
+            <button
+              key={pos}
+              onClick={() => setPosicionFilter(pos)}
+              className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
+                posicionFilter === pos ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
+              }`}
+            >
+              {pos}
+            </button>
+          ))}
+        </ScrollFade>
       </div>
 
       {loading ? (

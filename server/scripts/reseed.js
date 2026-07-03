@@ -1,6 +1,16 @@
 const sequelize = require('../config/database');
 const { Liga, Equipo, Jugador, Participacion, Plantel, Partido, Temporada, Categoria } = require('../models');
 
+// Dorsales realistas únicos por plantel (mismo criterio que seedLiga.js).
+const DORSALES_POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 40, 44, 45, 50, 55];
+function dorsalUnico(usados) {
+  const libres = DORSALES_POOL.filter((n) => !usados.has(n));
+  const pool = libres.length ? libres : DORSALES_POOL;
+  const numero = pool[Math.floor(Math.random() * pool.length)];
+  usados.add(numero);
+  return numero;
+}
+
 // Guardia contra ejecución accidental en producción.
 // Este script borra TODO el contenido de la DB. NUNCA debe correrse en prod.
 if (process.env.NODE_ENV === 'production') {
@@ -123,7 +133,7 @@ const equiposData = [
 
 async function reseed() {
   if (process.env.NODE_ENV === 'production') {
-    console.error('Abortando: reseed no puede ejecutarse en producci�n.');
+    console.error('Abortando: reseed no puede ejecutarse en producci�n.');
     process.exit(1);
   }
   try {
@@ -168,9 +178,10 @@ async function reseed() {
       await Participacion.create({ idLiga: liga.idLiga, idEquipo: equipo.idEquipo });
       console.log(`Equipo inscripto: ${equipo.nombre}`);
 
+      const dorsalesUsados = new Set();
       for (const jugador of data.jugadores) {
         const j = await Jugador.create(jugador);
-        await Plantel.create({ idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo });
+        await Plantel.create({ idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo, numero: dorsalUnico(dorsalesUsados) });
       }
     }
 

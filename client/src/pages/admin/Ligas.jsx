@@ -85,6 +85,7 @@ export function AdminLigas() {
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('todos')
+  const [categoriaFiltro, setCategoriaFiltro] = useState('todas')
 
   // Modal crear/editar/clonar — mode: 'create' | 'edit' | 'clone'
   const [dialogMode, setDialogMode] = useState(null)
@@ -221,6 +222,7 @@ export function AdminLigas() {
   const filtered = ligas
     .filter(l => l.nombre.toLowerCase().includes(search.toLowerCase()))
     .filter(l => estadoFiltro === 'todos' || l.estado === estadoFiltro)
+    .filter(l => categoriaFiltro === 'todas' || String(l.idCategoria) === categoriaFiltro)
 
   if (error) {
     return <ErrorMessage title="Error al cargar ligas" message={error} onRetry={load} />
@@ -268,6 +270,17 @@ export function AdminLigas() {
             <SelectItem value="todos">Todos los estados</SelectItem>
             <SelectItem value="activa">Activa</SelectItem>
             <SelectItem value="finalizada">Finalizada</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={categoriaFiltro} onValueChange={setCategoriaFiltro}>
+          <SelectTrigger className="w-full sm:w-48">
+            <SelectValue placeholder="Categoría" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas las categorías</SelectItem>
+            {categorias.map(c => (
+              <SelectItem key={c.idCategoria} value={String(c.idCategoria)}>{c.nombre}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

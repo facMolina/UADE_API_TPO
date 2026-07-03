@@ -6,6 +6,7 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { useDocumentTitle } from '@/lib/utils'
 import { STAT_COLUMNS } from '@/lib/stats'
 import { StatLabel } from '@/components/StatLabel'
+import { ScrollFade } from '@/components/ScrollFade'
 
 export function JugadorDetalle() {
   const { id } = useParams()
@@ -120,7 +121,7 @@ export function JugadorDetalle() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-[#27272a]/50 pb-3">
           <h2 className="text-2xl font-bold text-[#fafafa]">Estadísticas</h2>
           {temporadas.length > 0 && (
-            <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+            <ScrollFade className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
               <button
                 onClick={() => setTemporadaFilter('total')}
                 className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
@@ -140,7 +141,7 @@ export function JugadorDetalle() {
                   {t.nombre}
                 </button>
               ))}
-            </div>
+            </ScrollFade>
           )}
         </div>
 
@@ -215,18 +216,23 @@ export function JugadorDetalle() {
         ) : historial.length > 0 ? (
           <ul className="space-y-3">
             {historial.map(entry => (
-              <li key={`${entry.idLiga}-${entry.idJugador}`} className="bg-[#18181b] border border-[#27272a] rounded-xl p-4 flex justify-between items-center">
-                <div>
-                  <p className="font-bold text-[#fafafa]">{entry.Equipo?.nombre}</p>
-                  <p className="text-xs font-medium text-[#a1a1aa] mt-1">
-                    {entry.Liga?.nombre} · {entry.Liga?.Categoria?.nombre} · {entry.Liga?.Temporada?.nombre}
-                  </p>
-                </div>
-                {entry.numero != null && (
-                  <div className="w-10 h-10 rounded-full bg-[#27272a] border border-[#3f3f46] flex items-center justify-center font-bold text-[#fafafa] shrink-0">
-                    {entry.numero}
+              <li key={`${entry.idLiga}-${entry.idJugador}`}>
+                <Link
+                  to={entry.Equipo?.idEquipo ? `/equipos/${entry.Equipo.idEquipo}?liga=${entry.idLiga}` : '#'}
+                  className="group bg-[#18181b] border border-[#27272a] rounded-xl p-4 flex justify-between items-center hover:border-[#ffb599]/50 hover:bg-[#ffb599]/[0.02] transition-all"
+                >
+                  <div>
+                    <p className="font-bold text-[#fafafa] group-hover:text-[#ffb599] transition-colors">{entry.Equipo?.nombre}</p>
+                    <p className="text-xs font-medium text-[#a1a1aa] mt-1">
+                      {entry.Liga?.nombre} · {entry.Liga?.Categoria?.nombre} · {entry.Liga?.Temporada?.nombre}
+                    </p>
                   </div>
-                )}
+                  {entry.numero != null && (
+                    <div className="w-10 h-10 rounded-full bg-[#27272a] border border-[#3f3f46] group-hover:border-[#ffb599]/30 flex items-center justify-center font-bold text-[#fafafa] shrink-0">
+                      {entry.numero}
+                    </div>
+                  )}
+                </Link>
               </li>
             ))}
           </ul>

@@ -14,20 +14,25 @@ const RANKING_STATS = [
   { key: 'asistencias', label: 'Máximos asistidores' },
 ]
 
-function RankingRow({ jugador, posicion }) {
+function RankingRow({ jugador, posicion, dorado }) {
+  // `dorado`: en ligas finalizadas, el líder de la categoría (y los que empatan
+  // en el valor máximo) se resaltan con el nombre en dorado, como premio de fin de liga.
   return (
     <li className="flex items-center justify-between gap-2 py-1.5">
       <Link to={`/jugadores/${jugador.idJugador}`} className="flex items-center gap-3 min-w-0 group">
-        <span className={`w-6 text-center text-sm font-bold ${posicion === 1 ? 'text-[#ffb599]' : 'text-[#71717a]'}`}>{posicion}</span>
-        <span className="text-sm text-[#fafafa] truncate group-hover:text-[#ffb599] transition-colors">{jugador.nombre} {jugador.apellido}</span>
+        <span className={`w-6 text-center text-sm font-bold ${dorado ? 'text-[#FFD700]' : posicion === 1 ? 'text-[#ffb599]' : 'text-[#71717a]'}`}>{posicion}</span>
+        <span className={`text-sm truncate transition-colors ${dorado ? 'text-[#FFD700] font-bold group-hover:text-[#FFD700]' : 'text-[#fafafa] group-hover:text-[#ffb599]'}`}>{jugador.nombre} {jugador.apellido}</span>
       </Link>
       <span className="text-sm font-black text-[#ffb599] tabular-nums shrink-0">{jugador.valor}</span>
     </li>
   )
 }
 
-function RankingCard({ titulo, jugadores }) {
+function RankingCard({ titulo, jugadores, esFinalizada }) {
   const top5 = jugadores.slice(0, 5)
+  // Valor máximo del ranking; el/los dorados solo si la liga ya terminó.
+  const maxValor = jugadores[0]?.valor
+  const esDorado = (j) => esFinalizada && maxValor != null && j.valor === maxValor
   return (
     <div className="bg-[#18181b] border border-[#27272a] rounded-2xl p-5 shadow-lg">
       <h3 className="text-base font-bold text-[#fafafa] mb-4">{titulo}</h3>
@@ -36,7 +41,7 @@ function RankingCard({ titulo, jugadores }) {
       ) : (
         <>
           <ol className="divide-y divide-[#27272a]/50">
-            {top5.map((j, i) => <RankingRow key={j.idJugador} jugador={j} posicion={i + 1} />)}
+            {top5.map((j, i) => <RankingRow key={j.idJugador} jugador={j} posicion={i + 1} dorado={esDorado(j)} />)}
           </ol>
           {jugadores.length > 5 && (
             <Dialog>
@@ -50,7 +55,7 @@ function RankingCard({ titulo, jugadores }) {
                   <DialogTitle>{titulo}</DialogTitle>
                 </DialogHeader>
                 <ol className="divide-y divide-[#27272a]/50">
-                  {jugadores.map((j, i) => <RankingRow key={j.idJugador} jugador={j} posicion={i + 1} />)}
+                  {jugadores.map((j, i) => <RankingRow key={j.idJugador} jugador={j} posicion={i + 1} dorado={esDorado(j)} />)}
                 </ol>
               </DialogContent>
             </Dialog>
@@ -251,7 +256,7 @@ export function Clasificacion() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {RANKING_STATS.map(({ key, label }) => (
-                  <RankingCard key={key} titulo={label} jugadores={rankings?.[key] || []} />
+                  <RankingCard key={key} titulo={label} jugadores={rankings?.[key] || []} esFinalizada={ligaSel?.estado === 'finalizada'} />
                 ))}
               </div>
             )}

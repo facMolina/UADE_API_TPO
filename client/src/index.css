@@ -103,6 +103,22 @@ html[data-font-scale='lg'] {
   font-size: 112.5%;
 }
 
+/* Affordance de scroll horizontal: el componente ScrollFade agrega la clase
+   .scroll-fade-x al wrapper SOLO cuando hay overflow y no se llegó al final.
+   El gradiente se ancla al borde derecho visible (wrapper sin overflow). */
+@layer utilities {
+  .scroll-fade-x::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    background: linear-gradient(to right, transparent, var(--background));
+    pointer-events: none;
+  }
+}
+
 .dark {
   --sidebar: hsl(240 5.9% 10%);
   --sidebar-foreground: hsl(240 4.8% 95.9%);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { getEquipoById, getPlantel, getClasificacion } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export function EquipoDetalle() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
   const [team, setTeam] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -29,8 +30,17 @@ export function EquipoDetalle() {
     getEquipoById(id)
       .then(data => {
         setTeam(data)
-        const activa = data.Participacions?.find(p => p.Liga?.estado === 'activa') || data.Participacions?.[0] || null
-        setIdLigaSel(activa ? activa.idLiga : null)
+        // Si viene ?liga= (ej. desde el historial de un jugador) y el equipo
+        // participó en esa liga, preseleccionar esa temporada; si no, la activa.
+        const ligaParam = searchParams.get('liga')
+        const desdeParam = ligaParam
+          ? data.Participacions?.find(p => p.idLiga === Number(ligaParam))
+          : null
+        const sel = desdeParam
+          || data.Participacions?.find(p => p.Liga?.estado === 'activa')
+          || data.Participacions?.[0]
+          || null
+        setIdLigaSel(sel ? sel.idLiga : null)
         setLoading(false)
       })
       .catch(err => {
@@ -41,7 +51,10 @@ export function EquipoDetalle() {
 
   useEffect(() => {
     fetchTeam()
-  }, [id])
+    // Re-seleccionar temporada si cambia el equipo o el ?liga= (navegación
+    // entre entradas del historial de distintos jugadores hacia el mismo equipo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, searchParams.get('liga')])
 
   // Participacion (stats de esa temporada) del equipo en la liga elegida
   const stats = useMemo(
