@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Users, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, X } from 'lucide-react'
+import { Users, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, X, Info, ArrowRight } from 'lucide-react'
 import { getEquipos, createEquipo, updateEquipo, deleteEquipo } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -153,6 +154,19 @@ export function AdminEquipos() {
         <Button onClick={openCreate} className="font-semibold">
           <Plus />
           Nuevo equipo
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2 rounded-md border border-[#ffb599]/30 bg-[#ffb599]/10 px-3 py-2 text-sm">
+        <Info className="size-4 shrink-0 text-[#ffb599]" />
+        <span className="text-foreground">
+          Acá administrás el catálogo de equipos (nombre, entrenador). Los planteles e inscripciones de cada equipo se gestionan por liga, en Ligas → la liga → pestaña Equipo.
+        </span>
+        <Button asChild variant="ghost" size="sm" className="ml-auto shrink-0">
+          <Link to="/admin/ligas">
+            Ir a Ligas
+            <ArrowRight />
+          </Link>
         </Button>
       </div>
 
