@@ -224,8 +224,8 @@ export function Clasificacion() {
                         </td>
                         <td className="px-2 py-3 sm:px-6 sm:py-4 text-center font-black text-lg text-[#ffb599]">{team.puntosTotales}</td>
                         <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-[#a1a1aa] font-medium">{team.PJ}</td>
-                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-[#a1a1aa] font-medium">{team.PG}</td>
-                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-[#a1a1aa] font-medium">{team.PP}</td>
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-emerald-400 font-medium">{team.PG}</td>
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-red-400 font-medium">{team.PP}</td>
                         <td className="hidden sm:table-cell px-6 py-4 text-center text-[#a1a1aa] font-medium">
                           <span className={`px-2 py-1 rounded text-xs font-bold ${team.diferenciaPuntos > 0 ? 'text-emerald-400 bg-emerald-400/10' : team.diferenciaPuntos < 0 ? 'text-red-400 bg-red-400/10' : 'text-[#a1a1aa] bg-[#27272a]/50'}`}>
                             {team.diferenciaPuntos > 0 ? `+${team.diferenciaPuntos}` : team.diferenciaPuntos}
