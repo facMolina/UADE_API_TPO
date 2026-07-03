@@ -78,7 +78,7 @@ export function Equipos() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm scroll-fade-x">
           <button
             onClick={() => handleCategoriaChange('todas')}
             className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${

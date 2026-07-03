@@ -94,6 +94,24 @@
   }
 }
 
+/* Affordance visual para contenedores con scroll horizontal oculto
+   (tabs de filtro con no-scrollbar): fade sutil en el borde derecho. */
+@layer utilities {
+  .scroll-fade-x {
+    position: relative;
+  }
+  .scroll-fade-x::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    background: linear-gradient(to right, transparent, var(--background));
+    pointer-events: none;
+  }
+}
+
 .dark {
   --sidebar: hsl(240 5.9% 10%);
   --sidebar-foreground: hsl(240 4.8% 95.9%);

@@ -120,7 +120,7 @@ export function JugadorDetalle() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-[#27272a]/50 pb-3">
           <h2 className="text-2xl font-bold text-[#fafafa]">Estadísticas</h2>
           {temporadas.length > 0 && (
-            <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+            <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm scroll-fade-x">
               <button
                 onClick={() => setTemporadaFilter('total')}
                 className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${

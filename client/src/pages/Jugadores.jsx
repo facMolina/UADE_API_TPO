@@ -54,7 +54,7 @@ export function Jugadores() {
           </div>
         </div>
 
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm">
+        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm scroll-fade-x">
           <button
             onClick={() => setCategoriaFilter('todas')}
             className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
