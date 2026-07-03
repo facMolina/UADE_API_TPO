@@ -82,7 +82,7 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 ### Estructura del proyecto
 
 ```
-TPO-AplicacionesInteractivas/
+tpo-liga-basquet/
 ├── server/                    # Backend Express (MVC)
 │   ├── config/database.js     # Conexión Sequelize
 │   ├── models/                # 11 modelos Sequelize + relaciones (index.js)
