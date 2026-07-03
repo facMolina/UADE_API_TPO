@@ -11,6 +11,7 @@ import {
   Copy,
   Flag,
   Settings2,
+  Search,
 } from 'lucide-react'
 import { getLigas, createLiga, updateLiga, deleteLiga, clonarLiga, finalizarLiga, getTemporadas, getCategorias } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
@@ -82,6 +83,8 @@ export function AdminLigas() {
   const [categorias, setCategorias] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [search, setSearch] = useState('')
+  const [estadoFiltro, setEstadoFiltro] = useState('todos')
 
   // Modal crear/editar/clonar — mode: 'create' | 'edit' | 'clone'
   const [dialogMode, setDialogMode] = useState(null)
@@ -215,6 +218,10 @@ export function AdminLigas() {
     }
   }
 
+  const filtered = ligas
+    .filter(l => l.nombre.toLowerCase().includes(search.toLowerCase()))
+    .filter(l => estadoFiltro === 'todos' || l.estado === estadoFiltro)
+
   if (error) {
     return <ErrorMessage title="Error al cargar ligas" message={error} onRetry={load} />
   }
@@ -243,6 +250,28 @@ export function AdminLigas() {
         </Button>
       </div>
 
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative max-w-sm w-full">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por nombre..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={estadoFiltro} onValueChange={setEstadoFiltro}>
+          <SelectTrigger className="w-full sm:w-48">
+            <SelectValue placeholder="Estado" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todos los estados</SelectItem>
+            <SelectItem value="activa">Activa</SelectItem>
+            <SelectItem value="finalizada">Finalizada</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <Card className="py-0 overflow-hidden">
         <CardContent className="p-0">
           <Table>
@@ -268,26 +297,32 @@ export function AdminLigas() {
                     <TableCell><Skeleton className="size-8 ml-auto rounded-md" /></TableCell>
                   </TableRow>
                 ))
-              ) : ligas.length === 0 ? (
+              ) : filtered.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="p-0">
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><Trophy /></EmptyMedia>
-                        <EmptyTitle>No hay ligas</EmptyTitle>
-                        <EmptyDescription>Creá la primera liga para empezar.</EmptyDescription>
+                        <EmptyTitle>{search || estadoFiltro !== 'todos' ? 'Sin resultados' : 'No hay ligas'}</EmptyTitle>
+                        <EmptyDescription>
+                          {search || estadoFiltro !== 'todos'
+                            ? 'Ninguna liga coincide con la búsqueda o el filtro aplicado.'
+                            : 'Creá la primera liga para empezar.'}
+                        </EmptyDescription>
                       </EmptyHeader>
-                      <EmptyContent>
-                        <Button onClick={() => openDialog('create')} size="sm">
-                          <Plus />
-                          Nueva liga
-                        </Button>
-                      </EmptyContent>
+                      {!search && estadoFiltro === 'todos' && (
+                        <EmptyContent>
+                          <Button onClick={() => openDialog('create')} size="sm">
+                            <Plus />
+                            Nueva liga
+                          </Button>
+                        </EmptyContent>
+                      )}
                     </Empty>
                   </TableCell>
                 </TableRow>
               ) : (
-                ligas.map(liga => {
+                filtered.map(liga => {
                   const urlLiga = `/admin/ligas/${liga.idLiga}`
                   return (
                     <TableRow
