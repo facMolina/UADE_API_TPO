@@ -20,6 +20,7 @@ import {
   getParticipaciones,
   getPlantel,
   getEstadios,
+  getCategorias,
   createPartido,
   updatePartido,
   deletePartido,
@@ -36,7 +37,7 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { STAT_COLUMNS } from '@/lib/stats'
 import { StatLabel } from '@/components/StatLabel'
 import {
@@ -101,11 +102,14 @@ export function AdminPartidos() {
   const [partidos, setPartidos] = useState([])
   const [ligas, setLigas] = useState([])
   const [estadios, setEstadios] = useState([])
+  const [categorias, setCategorias] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [searchParams] = useSearchParams()
 
   // Filtros
   const [estadoFilter, setEstadoFilter] = useState('todos')
+  const [categoriaFilter, setCategoriaFilter] = useState('todas')
   const [ligaFilter, setLigaFilter] = useState('todas')
   const [equipoFilter, setEquipoFilter] = useState('')
   const [ordenFecha, setOrdenFecha] = useState('desc')
@@ -147,11 +151,12 @@ export function AdminPartidos() {
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    Promise.all([getPartidos(), getLigas(), getEstadios()])
-      .then(([parts, ls, ests]) => {
+    Promise.all([getPartidos(), getLigas(), getEstadios(), getCategorias()])
+      .then(([parts, ls, ests, cats]) => {
         setPartidos(parts)
         setLigas(ls)
         setEstadios(ests)
+        setCategorias(cats)
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
@@ -159,11 +164,33 @@ export function AdminPartidos() {
 
   useEffect(() => { load() }, [load])
 
+  // Preseleccionar liga desde ?idLiga= (atajo "Gestionar partidos" del detalle de liga)
+  useEffect(() => {
+    const idLiga = searchParams.get('idLiga')
+    if (idLiga) setLigaFilter(idLiga)
+  }, [searchParams])
+
+  // Mapa idLiga -> idCategoria, para filtrar partidos por categoría de su liga
+  const ligaCategoria = useMemo(() => new Map(ligas.map(l => [l.idLiga, l.idCategoria])), [ligas])
+  const ligasDeCategoria = useMemo(
+    () => categoriaFilter === 'todas' ? ligas : ligas.filter(l => String(l.idCategoria) === categoriaFilter),
+    [ligas, categoriaFilter],
+  )
+
+  const handleCategoriaFilter = (v) => {
+    setCategoriaFilter(v)
+    // Si la liga elegida no pertenece a la nueva categoría, resetearla.
+    if (v !== 'todas' && ligaFilter !== 'todas' && String(ligaCategoria.get(Number(ligaFilter))) !== v) {
+      setLigaFilter('todas')
+    }
+  }
+
   const ligasActivas = useMemo(() => ligas.filter(l => l.estado === 'activa'), [ligas])
 
   const filtered = useMemo(() => partidos.filter(p => {
     if (estadoFilter === 'pendientes' && p.puntosLocal !== null) return false
     if (estadoFilter === 'jugados' && p.puntosLocal === null) return false
+    if (categoriaFilter !== 'todas' && String(ligaCategoria.get(p.idLiga)) !== categoriaFilter) return false
     if (ligaFilter !== 'todas' && p.idLiga !== Number(ligaFilter)) return false
     if (equipoFilter.trim() !== '') {
       const q = equipoFilter.trim().toLowerCase()
@@ -175,9 +202,9 @@ export function AdminPartidos() {
   }).sort((a, b) => {
     const cmp = new Date(a.fecha) - new Date(b.fecha)
     return ordenFecha === 'asc' ? cmp : -cmp
-  }), [partidos, estadoFilter, ligaFilter, equipoFilter, ordenFecha])
+  }), [partidos, estadoFilter, categoriaFilter, ligaCategoria, ligaFilter, equipoFilter, ordenFecha])
 
-  useEffect(() => { setVisibleCount(20) }, [estadoFilter, ligaFilter, equipoFilter, ordenFecha])
+  useEffect(() => { setVisibleCount(20) }, [estadoFilter, categoriaFilter, ligaFilter, equipoFilter, ordenFecha])
 
   const visibles = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount])
 
@@ -489,13 +516,24 @@ export function AdminPartidos() {
               className="pl-9"
             />
           </div>
+          <Select value={categoriaFilter} onValueChange={handleCategoriaFilter}>
+            <SelectTrigger className="w-full sm:w-44">
+              <SelectValue placeholder="Categoría" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas las categorías</SelectItem>
+              {categorias.map(c => (
+                <SelectItem key={c.idCategoria} value={String(c.idCategoria)}>{c.nombre}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={ligaFilter} onValueChange={setLigaFilter}>
             <SelectTrigger className="w-full sm:w-56">
               <SelectValue placeholder="Liga" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="todas">Todas las ligas</SelectItem>
-              {ligas.map(l => (
+              {ligasDeCategoria.map(l => (
                 <SelectItem key={l.idLiga} value={String(l.idLiga)}>
                   {l.nombre} · {l.Temporada?.nombre}
                 </SelectItem>

@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '@/lib/utils'
+import { ScrollFade } from '@/components/ScrollFade'
 
 export function Equipos() {
   useDocumentTitle('Equipos')
@@ -63,7 +64,15 @@ export function Equipos() {
     setLigaFilter('')
     setLigasDeCategoria([])
     if (idCategoria !== 'todas') {
-      getLigas(idCategoria).then(setLigasDeCategoria).catch(() => {})
+      getLigas(idCategoria).then(ligas => {
+        setLigasDeCategoria(ligas)
+        // Default: liga activa; si no hay, la más reciente (mayor idTemporada).
+        // Así al elegir categoría aparecen equipos sin tener que elegir liga a mano.
+        const activa = ligas.find(l => l.estado === 'activa')
+        const reciente = [...ligas].sort((a, b) => b.idTemporada - a.idTemporada)[0]
+        const def = activa || reciente
+        if (def) setLigaFilter(String(def.idLiga))
+      }).catch(() => {})
     }
   }
 
@@ -78,14 +87,14 @@ export function Equipos() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
+        <ScrollFade className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar shadow-sm">
           <button
             onClick={() => handleCategoriaChange('todas')}
             className={`px-4 py-2 rounded-md text-sm font-semibold transition-all whitespace-nowrap ${
               categoriaFilter === 'todas' ? 'bg-[#3f3f46] text-[#fafafa] shadow-md' : 'text-[#71717a] hover:text-[#a1a1aa] hover:bg-[#27272a]/50'
             }`}
           >
-            Todas
+            Todos
           </button>
           {categorias.map(c => (
             <button
@@ -98,7 +107,7 @@ export function Equipos() {
               {c.nombre}
             </button>
           ))}
-        </div>
+        </ScrollFade>
 
         {categoriaFilter !== 'todas' && (
           <select

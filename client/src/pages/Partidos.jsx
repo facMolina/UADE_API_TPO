@@ -5,6 +5,7 @@ import { ErrorMessage } from '@/components/ui/error-message'
 import { MatchCard } from '@/components/MatchCard'
 import { useDocumentTitle } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ScrollFade } from '@/components/ScrollFade'
 
 export function Partidos() {
   useDocumentTitle('Partidos')
@@ -62,7 +63,7 @@ export function Partidos() {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm">
+        <ScrollFade wrapperClassName="w-full md:w-auto" className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full shadow-sm">
           <button
             onClick={() => setFilter('todos')}
             className={`px-5 py-2.5 rounded-md text-sm font-semibold transition-all flex-1 whitespace-nowrap ${
@@ -87,7 +88,7 @@ export function Partidos() {
           >
             Jugados
           </button>
-        </div>
+        </ScrollFade>
         </div>
       </div>
 
