@@ -29,7 +29,7 @@ export function HeroSection() {
 
         {/* Title */}
         <h1 className="font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-[#a1a1aa] text-5xl md:text-6xl lg:text-7xl tracking-tighter leading-tight m-0 drop-shadow-sm">
-          Liga Nacional <span className="text-[#ffb599] bg-none bg-clip-border text-transparent bg-gradient-to-br from-[#ffb599] to-[#ea580c]">2026</span>
+          Liga de <span className="text-[#ffb599] bg-none bg-clip-border text-transparent bg-gradient-to-br from-[#ffb599] to-[#ea580c]">Básquet</span>
         </h1>
 
         {/* Description */}
