@@ -311,6 +311,10 @@ export async function cargarResultado(id, puntosLocal, puntosVisitante, estadist
   })
 }
 
+export async function revertirResultado(id) {
+  return fetchProtected(`/partidos/${id}/resultado`, { method: 'DELETE' })
+}
+
 // --- Temporadas ---
 
 export async function getTemporadas() {

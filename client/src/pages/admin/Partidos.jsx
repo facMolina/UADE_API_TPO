@@ -12,6 +12,7 @@ import {
   Search,
   ArrowUp,
   ArrowDown,
+  RotateCcw,
 } from 'lucide-react'
 import {
   getPartidos,
@@ -23,6 +24,7 @@ import {
   updatePartido,
   deletePartido,
   cargarResultado,
+  revertirResultado,
 } from '@/lib/api'
 import { useDocumentTitle, formatFecha, formatHora } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -137,6 +139,10 @@ export function AdminPartidos() {
   // Eliminar
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Revertir a pendiente
+  const [toRevert, setToRevert] = useState(null)
+  const [reverting, setReverting] = useState(false)
 
   const load = useCallback(() => {
     setLoading(true)
@@ -345,6 +351,21 @@ export function AdminPartidos() {
     } finally {
       setToDelete(null)
       setDeleting(false)
+    }
+  }
+
+  const handleRevert = async () => {
+    if (!toRevert) return
+    setReverting(true)
+    try {
+      const actualizado = await revertirResultado(toRevert.idPartido)
+      setPartidos(prev => prev.map(p => p.idPartido === toRevert.idPartido ? actualizado : p))
+      toast.success('Partido revertido a pendiente')
+    } catch (err) {
+      toast.error('No se pudo revertir', { description: err.message })
+    } finally {
+      setToRevert(null)
+      setReverting(false)
     }
   }
 
@@ -640,7 +661,15 @@ export function AdminPartidos() {
                               <ClipboardEdit />
                               {jugado ? 'Modificar resultado' : 'Cargar resultado'}
                             </DropdownMenuItem>
-                            {!jugado && (
+                            {jugado ? (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem variant="destructive" onClick={() => setToRevert(partido)}>
+                                  <RotateCcw />
+                                  Revertir a pendiente
+                                </DropdownMenuItem>
+                              </>
+                            ) : (
                               <>
                                 <DropdownMenuItem onClick={() => openEdit(partido)}>
                                   <Pencil />
@@ -951,6 +980,30 @@ export function AdminPartidos() {
             >
               {deleting && <Loader2 className="animate-spin" />}
               Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmación revertir a pendiente */}
+      <AlertDialog open={!!toRevert} onOpenChange={(open) => !open && !reverting && setToRevert(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Revertir este partido a pendiente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {toRevert && `${toRevert.equipoLocal?.nombre} vs ${toRevert.equipoVisitante?.nombre} · ${formatFecha(toRevert.fecha)}. `}
+              Se va a borrar el resultado cargado y revertir las estadísticas de ambos equipos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={reverting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleRevert() }}
+              disabled={reverting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {reverting && <Loader2 className="animate-spin" />}
+              Revertir
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
