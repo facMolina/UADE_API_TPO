@@ -94,6 +94,15 @@
   }
 }
 
+/* Accesibilidad: tamaño de texto (AccessibilityToggle). Todo el sitio usa
+   rem, así que escalar el font-size de la raíz escala proporcionalmente. */
+html[data-font-scale='sm'] {
+  font-size: 87.5%;
+}
+html[data-font-scale='lg'] {
+  font-size: 112.5%;
+}
+
 .dark {
   --sidebar: hsl(240 5.9% 10%);
   --sidebar-foreground: hsl(240 4.8% 95.9%);
