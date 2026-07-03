@@ -24,29 +24,36 @@ function construirRondas(cantidadEquipos) {
   return []
 }
 
-const LINE = 'border-[#3f3f46]'
-
-// Conector hacia la izquierda. 'pair' une dos cajas de la ronda anterior con la
-// caja actual (línea vertical entre los centros 25%-75% + horizontal al medio).
-// 'single' (final -> campeón) es solo una línea horizontal.
-function Connector({ single }) {
+// Conector tipo llave hacia la izquierda: barra vertical que une los centros de
+// las dos cajas alimentadoras (25%–75% de la fila) + horizontal desde el medio
+// hacia la caja actual. 'single' (final→campeón) es solo una horizontal.
+// 'activo' resalta la línea cuando la ronda previa ya se jugó (ganador que avanza).
+function Connector({ single, activo }) {
+  const color = activo ? 'border-[#ffb599]' : 'border-[#52525b]'
   return (
-    <div className="relative self-stretch w-6 sm:w-8 shrink-0">
-      {!single && <div className={`absolute left-0 top-1/4 bottom-1/4 border-l-2 ${LINE}`} />}
-      <div className={`absolute left-0 right-0 top-1/2 -translate-y-px border-t-2 ${LINE}`} />
+    <div className="relative self-stretch w-8 sm:w-12 shrink-0">
+      {!single && <div className={`absolute left-0 top-1/4 bottom-1/4 border-l-2 ${color} rounded-l-sm`} />}
+      <div className={`absolute ${single ? 'left-0' : 'left-1/2'} right-0 top-1/2 -translate-y-px border-t-2 ${color}`} />
     </div>
   )
 }
 
 function TeamRow({ equipo, score, ganador, jugado }) {
   return (
-    <div className={`flex items-center justify-between gap-3 px-3 py-2 ${ganador ? 'text-[#ffb599] font-bold' : 'text-[#fafafa]'}`}>
+    <div className={`flex items-center justify-between gap-3 px-3 py-2.5 transition-colors ${ganador ? 'bg-[#ffb599]/10' : ''}`}>
       {equipo ? (
-        <Link to={`/equipos/${equipo.idEquipo}`} className="truncate text-sm hover:underline">{equipo.nombre}</Link>
+        <Link
+          to={`/equipos/${equipo.idEquipo}`}
+          className={`truncate text-sm hover:underline ${ganador ? 'text-[#ffb599] font-bold' : 'text-[#fafafa]'}`}
+        >
+          {equipo.nombre}
+        </Link>
       ) : (
         <span className="truncate text-sm text-[#52525b]">–</span>
       )}
-      <span className="shrink-0 tabular-nums text-sm">{jugado ? score : '–'}</span>
+      <span className={`shrink-0 tabular-nums text-sm font-semibold ${ganador ? 'text-[#ffb599]' : 'text-[#a1a1aa]'}`}>
+        {jugado ? score : '–'}
+      </span>
     </div>
   )
 }
@@ -56,23 +63,33 @@ function MatchBox({ partido }) {
   const ganoLocal = jugado && partido.puntosLocal > partido.puntosVisitante
   const ganoVis = jugado && partido.puntosVisitante > partido.puntosLocal
   return (
-    <div className="w-[180px] sm:w-[200px] divide-y divide-[#27272a] overflow-hidden rounded-xl border border-[#27272a] bg-[#18181b]">
+    <div className={`w-[180px] sm:w-[210px] divide-y divide-[#27272a] overflow-hidden rounded-xl border bg-[#18181b] shadow-sm transition-colors ${jugado ? 'border-[#ffb599]/30' : 'border-[#27272a]'}`}>
       <TeamRow equipo={partido?.equipoLocal} score={partido?.puntosLocal} ganador={ganoLocal} jugado={jugado} />
       <TeamRow equipo={partido?.equipoVisitante} score={partido?.puntosVisitante} ganador={ganoVis} jugado={jugado} />
     </div>
   )
 }
 
-function Ronda({ ronda, byKey, conConector }) {
+// ¿Las dos cajas alimentadoras de esta caja (ordenLlave) ya se jugaron? Sirve
+// para resaltar el conector que trae al ganador que avanza a la ronda siguiente.
+function alimentadorJugado(byKey, faseAnterior, ordenLlaveActual) {
+  if (!faseAnterior) return false
+  const a = byKey.get(`${faseAnterior}-${ordenLlaveActual * 2 - 1}`)
+  const b = byKey.get(`${faseAnterior}-${ordenLlaveActual * 2}`)
+  const jugado = (p) => !!p && p.puntosLocal !== null
+  return jugado(a) && jugado(b)
+}
+
+function Ronda({ ronda, byKey, faseAnterior }) {
   return (
     <div className="flex flex-col">
-      <h3 className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-[#a1a1aa]">{ronda.label}</h3>
+      <h3 className="mb-4 text-center text-xs font-bold uppercase tracking-wider text-[#a1a1aa]">{ronda.label}</h3>
       <div className="flex flex-1 flex-col justify-around">
         {Array.from({ length: ronda.count }).map((_, i) => {
           const ordenLlave = i + 1
           return (
             <div key={ordenLlave} className="flex flex-1 items-center">
-              {conConector && <Connector />}
+              {faseAnterior && <Connector activo={alimentadorJugado(byKey, faseAnterior, ordenLlave)} />}
               <MatchBox partido={byKey.get(`${ronda.fase}-${ordenLlave}`)} />
             </div>
           )
@@ -89,13 +106,13 @@ function Campeon({ final }) {
     : null
   return (
     <div className="flex flex-col">
-      <h3 className="mb-3 text-center text-xs font-bold uppercase tracking-wider text-[#a1a1aa]">Campeón</h3>
+      <h3 className="mb-4 text-center text-xs font-bold uppercase tracking-wider text-[#ffb599]">Campeón</h3>
       <div className="flex flex-1 flex-col justify-around">
         <div className="flex flex-1 items-center">
-          <Connector single />
-          <div className="flex w-[180px] flex-col items-center gap-2 sm:w-[200px]">
-            <Trophy className={`size-9 ${campeon ? 'text-[#ffb599]' : 'text-[#52525b]'}`} strokeWidth={1.5} />
-            <div className={`w-full rounded-xl border px-3 py-2 text-center text-sm font-bold ${campeon ? 'border-[#ffb599]/40 bg-[#ffb599]/10 text-[#ffb599]' : 'border-[#27272a] bg-[#18181b] text-[#52525b]'}`}>
+          <Connector single activo={decidido} />
+          <div className="flex w-[180px] flex-col items-center gap-2 sm:w-[210px]">
+            <Trophy className={`size-10 ${campeon ? 'text-[#FFD700]' : 'text-[#52525b]'}`} strokeWidth={1.5} />
+            <div className={`w-full rounded-xl border px-3 py-2.5 text-center text-sm font-bold shadow-sm ${campeon ? 'border-[#FFD700]/40 bg-[#FFD700]/10 text-[#FFD700]' : 'border-[#27272a] bg-[#18181b] text-[#52525b]'}`}>
               {campeon ? campeon.nombre : 'Por definir'}
             </div>
           </div>
@@ -116,9 +133,9 @@ export function PlayoffBracket({ partidos = [], cantidadEquipos = 0 }) {
     <div className="mt-12">
       <h2 className="mb-6 text-2xl font-bold text-[#fafafa]">Playoffs</h2>
       <div className="overflow-x-auto pb-2">
-        <div className="flex min-w-min items-stretch">
+        <div className="flex min-w-min items-stretch gap-1">
           {rondas.map((ronda, i) => (
-            <Ronda key={ronda.fase} ronda={ronda} byKey={byKey} conConector={i > 0} />
+            <Ronda key={ronda.fase} ronda={ronda} byKey={byKey} faseAnterior={i > 0 ? rondas[i - 1].fase : null} />
           ))}
           <Campeon final={final} />
         </div>

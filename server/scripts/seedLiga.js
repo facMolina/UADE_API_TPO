@@ -189,6 +189,17 @@ function repartirPuntos(jugadores, totalPuntos) {
   }));
 }
 
+// Dorsales realistas de básquet, únicos dentro de cada plantel. Se pasa un Set
+// con los ya usados en el equipo; si se agota el pool, permite repetir (fallback).
+const DORSALES_POOL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 21, 22, 23, 24, 25, 30, 31, 32, 33, 34, 35, 40, 44, 45, 50, 55];
+function dorsalUnico(usados) {
+  const libres = DORSALES_POOL.filter((n) => !usados.has(n));
+  const pool = libres.length ? libres : DORSALES_POOL;
+  const numero = pool[Math.floor(Math.random() * pool.length)];
+  usados.add(numero);
+  return numero;
+}
+
 const FASE_SIGUIENTE_PLAYOFF = { cuartos: 'semifinal', semifinal: 'final' };
 
 // Bracket adaptativo (mismo criterio que ligaController.armarBracketInicial):
@@ -283,8 +294,9 @@ async function crearLigaHistorica({ nombre, idTemporada, idCategoria, equipos, i
   for (const equipo of equipos) {
     const part = await Participacion.create({ idLiga: liga.idLiga, idEquipo: equipo.idEquipo });
     const titulares = equipo.jugadoresCreados.slice(0, 3);
+    const dorsalesUsados = new Set();
     for (const j of titulares) {
-      await Plantel.create({ idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo });
+      await Plantel.create({ idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo, numero: dorsalUnico(dorsalesUsados) });
     }
     inscriptos.push({ equipo, part, titulares });
   }
@@ -441,6 +453,7 @@ async function seed() {
       console.log(partCreated ? `  Inscripto en liga: ${equipo.nombre}` : `  Ya estaba inscripto: ${equipo.nombre}`);
 
       const jugadoresCreados = [];
+      const dorsalesUsados = new Set();
       for (const jugador of data.jugadores) {
         // Jugador: entidad permanente, ya no tiene idEquipo.
         // findOrCreate por (nombre, apellido) asume el dataset fijo de este seed,
@@ -458,7 +471,7 @@ async function seed() {
         // Plantel: asocia jugador a equipo en la liga demo
         const [, plantelCreated] = await Plantel.findOrCreate({
           where: { idLiga: liga.idLiga, idJugador: j.idJugador },
-          defaults: { idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo },
+          defaults: { idLiga: liga.idLiga, idJugador: j.idJugador, idEquipo: equipo.idEquipo, numero: dorsalUnico(dorsalesUsados) },
         });
         if (plantelCreated) console.log(`      Plantel: ${j.nombre} ${j.apellido} -> ${equipo.nombre}`);
         jugadoresCreados.push(j);

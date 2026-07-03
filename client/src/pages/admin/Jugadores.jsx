@@ -61,6 +61,7 @@ export function AdminJugadores() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const [posicionFilter, setPosicionFilter] = useState('todas')
   const searchInputRef = useRef(null)
 
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -155,7 +156,8 @@ export function AdminJugadores() {
   }
 
   const filtered = jugadores.filter(j =>
-    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase())
+    `${j.nombre} ${j.apellido}`.toLowerCase().includes(search.toLowerCase()) &&
+    (posicionFilter === 'todas' || j.posicion === posicionFilter)
   )
 
   if (error) {
@@ -175,15 +177,28 @@ export function AdminJugadores() {
         </Button>
       </div>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          ref={searchInputRef}
-          placeholder="Buscar por nombre..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="pl-9"
-        />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={searchInputRef}
+            placeholder="Buscar por nombre..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={posicionFilter} onValueChange={setPosicionFilter}>
+          <SelectTrigger className="w-full sm:w-48">
+            <SelectValue placeholder="Posición" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas las posiciones</SelectItem>
+            {POSICIONES.map(p => (
+              <SelectItem key={p} value={p}>{p}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <Card className="py-0 overflow-hidden">
@@ -224,22 +239,22 @@ export function AdminJugadores() {
                     <Empty>
                       <EmptyHeader>
                         <EmptyMedia variant="icon"><User /></EmptyMedia>
-                        <EmptyTitle>{search ? 'Sin resultados' : 'No hay jugadores'}</EmptyTitle>
+                        <EmptyTitle>{search || posicionFilter !== 'todas' ? 'Sin resultados' : 'No hay jugadores'}</EmptyTitle>
                         <EmptyDescription>
-                          {search
-                            ? `Ningún jugador coincide con "${search}".`
+                          {search || posicionFilter !== 'todas'
+                            ? 'Ningún jugador coincide con los filtros aplicados.'
                             : 'Registrá jugadores para poder armar los planteles.'}
                         </EmptyDescription>
                       </EmptyHeader>
                       <EmptyContent>
-                        {search ? (
+                        {search || posicionFilter !== 'todas' ? (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => { setSearch(''); searchInputRef.current?.focus() }}
+                            onClick={() => { setSearch(''); setPosicionFilter('todas'); searchInputRef.current?.focus() }}
                           >
                             <X />
-                            Limpiar búsqueda
+                            Limpiar filtros
                           </Button>
                         ) : (
                           <Button onClick={openCreate} size="sm">
@@ -312,7 +327,7 @@ export function AdminJugadores() {
       {!loading && filtered.length > 0 && (
         <p className="text-sm text-muted-foreground">
           {filtered.length} jugador{filtered.length !== 1 ? 'es' : ''}
-          {search && ` (de ${jugadores.length})`}
+          {(search || posicionFilter !== 'todas') && ` (de ${jugadores.length})`}
         </p>
       )}
 

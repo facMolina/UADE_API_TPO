@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Users, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, X, Info, ArrowRight } from 'lucide-react'
-import { getEquipos, createEquipo, updateEquipo, deleteEquipo } from '@/lib/api'
+import { Users, Plus, Pencil, Trash2, MoreHorizontal, Search, Loader2, X, Info, ArrowRight, Layers } from 'lucide-react'
+import { getEquipos, getEquipoById, createEquipo, updateEquipo, deleteEquipo } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,6 +65,25 @@ export function AdminEquipos() {
   // Eliminar
   const [toDelete, setToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Hub: ligas/planteles del equipo (atajo para gestionarlos sin buscar la liga a mano)
+  const [hubTarget, setHubTarget] = useState(null)
+  const [hubLigas, setHubLigas] = useState([])
+  const [hubLoading, setHubLoading] = useState(false)
+
+  const openHub = async (equipo) => {
+    setHubTarget(equipo)
+    setHubLigas([])
+    setHubLoading(true)
+    try {
+      const data = await getEquipoById(equipo.idEquipo)
+      setHubLigas(data.Participacions || [])
+    } catch (err) {
+      toast.error('No se pudieron cargar las ligas del equipo', { description: err.message })
+    } finally {
+      setHubLoading(false)
+    }
+  }
 
   const load = useCallback(() => {
     setLoading(true)
@@ -258,6 +277,10 @@ export function AdminEquipos() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => openHub(equipo)}>
+                            <Layers />
+                            Ligas y plantel
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEdit(equipo)}>
                             <Pencil />
                             Editar
@@ -334,6 +357,46 @@ export function AdminEquipos() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hub: ligas y plantel del equipo */}
+      <Dialog open={!!hubTarget} onOpenChange={(open) => !open && setHubTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ligas de {hubTarget?.nombre}</DialogTitle>
+            <DialogDescription>
+              Ligas en las que participa el equipo. Entrá a una para gestionar su plantel e inscripción.
+            </DialogDescription>
+          </DialogHeader>
+          {hubLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
+            </div>
+          ) : hubLigas.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              Este equipo todavía no está inscripto en ninguna liga.
+            </p>
+          ) : (
+            <ul className="space-y-2 max-h-[50vh] overflow-y-auto">
+              {hubLigas.map(part => (
+                <li key={part.idLiga} className="flex items-center justify-between gap-3 rounded-lg border bg-secondary/30 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{part.Liga?.nombre}</p>
+                    <Badge variant={part.Liga?.estado === 'activa' ? 'default' : 'secondary'} className="mt-1">
+                      {part.Liga?.estado === 'activa' ? 'Activa' : 'Finalizada'}
+                    </Badge>
+                  </div>
+                  <Button asChild variant="outline" size="sm" className="shrink-0">
+                    <Link to={`/admin/ligas/${part.idLiga}`}>
+                      Gestionar
+                      <ArrowRight />
+                    </Link>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
         </DialogContent>
       </Dialog>
 
