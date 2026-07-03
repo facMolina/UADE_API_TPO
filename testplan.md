@@ -174,8 +174,9 @@ Los tres comparten el mismo CRUD. Ejemplos con Temporadas; replicar para Categor
 | R5 | POST | re-carga sobre partido ya jugado | 200 — revierte y reaplica, `PJ` no sube |
 | R6 | POST | puntaje negativo o no entero | 400 |
 | R7 | POST | empate en partido de playoff | 400 |
-| R8 | DELETE | `/partidos/:id/resultado` (partido jugado) | 200 — vuelve a pendiente, descuenta tabla |
+| R8 | DELETE | `/partidos/:id/resultado` (partido jugado) | 200 — vuelve a pendiente, descuenta tabla y borra stats individuales |
 | R9 | DELETE | `/partidos/:id/resultado` (partido pendiente) | 400 — no tiene resultado |
+| R10 | DELETE | `/partidos/:id/resultado` (playoff con ronda siguiente ya generada) | 409 — revertir primero la ronda siguiente |
 
 ---
 
