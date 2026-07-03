@@ -82,7 +82,7 @@ Detalle completo de instalación, variables de entorno y troubleshooting en [Ins
 ### Estructura del proyecto
 
 ```
-tpo-liga-basquet/
+TPO-AplicacionesInteractivas/
 ├── server/                    # Backend Express (MVC)
 │   ├── config/database.js     # Conexión Sequelize
 │   ├── models/                # 11 modelos Sequelize + relaciones (index.js)
@@ -300,7 +300,7 @@ Los tres exponen el mismo CRUD. GET público; POST/PUT/DELETE con auth. DELETE f
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| POST | `/ligas/:id/fixture` | Sí | Generar fase de liga (round-robin). Body: `{ fecha, hora, idEstadio, diasEntreFechas? }` |
+| POST | `/ligas/:id/fixture` | Sí | Generar fase de liga (round-robin); reemplaza los partidos previos sin resultado (409 si ya hay resultados cargados). Body: `{ fecha, hora, idEstadio, diasEntreFechas? }` |
 | POST | `/ligas/:id/playoffs` | Sí | Generar 1ª ronda de playoffs (tras completar la fase de liga). Body: `{ fecha, hora, idEstadio }` |
 | POST | `/ligas/:id/clonar` | Sí | Clonar liga (copia inscripciones y planteles con stats en 0). Body: `{ nombre, idTemporada, idCategoria, descripcion? }` |
 | POST | `/ligas/:id/finalizar` | Sí | Cerrar liga: determina campeón y actualiza `torneosJugados`/`torneosGanados` |
@@ -335,7 +335,7 @@ Los tres exponen el mismo CRUD. GET público; POST/PUT/DELETE con auth. DELETE f
 | PUT | `/partidos/:id` | Sí | Editar partido (solo si no tiene resultado) |
 | DELETE | `/partidos/:id` | Sí | Eliminar partido (solo si no tiene resultado) |
 | POST | `/partidos/:id/resultado` | Sí | Cargar/re-cargar resultado. Body: `{ puntosLocal, puntosVisitante, estadisticas?[] }` |
-| DELETE | `/partidos/:id/resultado` | Sí | Revertir el resultado a pendiente (revierte la tabla) |
+| DELETE | `/partidos/:id/resultado` | Sí | Revertir el resultado a pendiente: revierte la tabla y elimina las estadísticas individuales del partido. En playoffs, 409 si la ronda siguiente ya fue generada |
 
 **Body de estadísticas por jugador** (opcional en `POST /partidos/:id/resultado`):
 
@@ -445,7 +445,7 @@ mysql -u root -p -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
 cd server && npm run seed && npm run dev
 ```
 
-Aplicá este paso cada vez que hagas `git pull`/`git checkout` sobre una rama que toque `server/models/*.js`. Alternativa rápida para desarrollo: `node scripts/reseed.js` limpia y recarga los datos demo (nunca correr en producción).
+Aplicá este paso cada vez que hagas `git pull`/`git checkout` sobre una rama que toque `server/models/*.js`. Alternativa rápida para desarrollo: `npm run reseed` limpia y recarga los datos demo (nunca correr en producción).
 
 ---
 
@@ -527,6 +527,7 @@ cd server && npm run seed   # vuelve a crear admin + datos demo
 | Re-carga de resultado | 200 | Stats anteriores revertidas y nuevas aplicadas atómicamente |
 | Local = Visitante en partido | 400 | `Un equipo no puede jugar contra sí mismo` |
 | Empate en playoff | 400 | `Un partido de playoff no puede terminar empatado` |
+| Revertir resultado de playoff con la ronda siguiente ya generada | 409 | `Ya se generó la ronda de ... Revertí primero los partidos de esa ronda.` |
 | Partido sin liga asignada (DB migrada) | 422 | `Este partido no tiene liga asignada...` |
 
 ---

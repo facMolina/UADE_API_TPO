@@ -122,7 +122,8 @@ En cada carga se actualizan los contadores de la `Participacion` de ambos equipo
 
 - Un partido no puede tener al mismo equipo como local y visitante.
 - Al crear un partido, ambos equipos deben estar inscriptos (`Participacion`) en la liga y la liga debe estar `activa`.
-- Un partido con resultado cargado no puede modificarse (`PUT`) ni eliminarse (`DELETE`). Para cambiarlo hay dos vías: volver a invocar `POST /api/partidos/:id/resultado` (reaplica la lógica de reversión y suma), o `DELETE /api/partidos/:id/resultado` para revertirlo a **pendiente** (revierte las estadísticas de la tabla).
+- Un partido con resultado cargado no puede modificarse (`PUT`) ni eliminarse (`DELETE`). Para cambiarlo hay dos vías: volver a invocar `POST /api/partidos/:id/resultado` (reaplica la lógica de reversión y suma), o `DELETE /api/partidos/:id/resultado` para revertirlo a **pendiente** (revierte las estadísticas de la tabla y elimina las estadísticas individuales del partido).
+- Un resultado de playoff no puede revertirse si la ronda siguiente ya fue generada a partir de él (409): primero hay que revertir los partidos de esa ronda.
 - Un partido de playoff no puede terminar empatado (eliminación directa).
 
 ### Transacciones ACID y Bloqueos
@@ -160,7 +161,7 @@ El diagrama consolida las garantías técnicas: **bloqueo exclusivo** sobre part
 
 El frontend se levanta por separado desde `client/` con `npm install && npm run dev` (ver [`client/README.md`](client/README.md)).
 
-> **Nota sobre el esquema**: la sincronización al iniciar usa `sequelize.sync()`, que crea las tablas faltantes pero **no aplica cambios estructurales sobre tablas existentes**. Si la instancia ya contiene un esquema de una versión anterior, debe recrearse (`DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;`) antes de iniciar. Para desarrollo, `node scripts/reseed.js` limpia y recarga los datos demo (bloqueado en producción).
+> **Nota sobre el esquema**: la sincronización al iniciar usa `sequelize.sync()`, que crea las tablas faltantes pero **no aplica cambios estructurales sobre tablas existentes**. Si la instancia ya contiene un esquema de una versión anterior, debe recrearse (`DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;`) antes de iniciar. Para desarrollo, `npm run reseed` limpia y recarga los datos demo (bloqueado en producción).
 
 ### Variables de Entorno Críticas
 
@@ -194,11 +195,11 @@ El frontend usa opcionalmente `VITE_API_URL` (default `http://localhost:3000/api
   - **Categorías**: `U19`, `U17` y `Mayores`.
   - **Estadios**: 4 sedes.
   - **Liga vigente** (`activa`): con **10 equipos** inscriptos, **5 jugadores por equipo** (50 en total, con atributos físicos), y un fixture con partidos ya jugados (con estadísticas por jugador) y partidos pendientes futuros.
-  - **Ligas históricas** (`finalizadas`): cuatro ligas de temporadas pasadas (U17 2024, Mayores 2024, U19 2025, Mayores 2025), con fase de liga completa, playoffs resueltos y campeón. Reutilizan los mismos equipos y jugadores, de modo que el **historial** de cada jugador muestra distintas categorías y temporadas, con `torneosJugados`/`torneosGanados` actualizados.
+  - **Ligas históricas** (`finalizadas`): cuatro ligas de temporadas pasadas (U17 2024, Mayores 2024, U19 2025, Mayores 2025), con fase de liga completa, playoffs resueltos y campeón. Reutilizan los mismos equipos (con un plantel reducido de 3 jugadores por equipo), de modo que el **historial** de esos jugadores muestra distintas categorías y temporadas, con `torneosJugados`/`torneosGanados` actualizados.
 
 El conjunto habilita la verificación inmediata de todas las vistas (clasificación, calendario, detalle de equipo/jugador, rankings) y del comportamiento transaccional de la carga de resultados.
 
-Para un reset rápido durante el desarrollo, **`reseed.js`** borra todos los datos y recrea una única liga activa con 10 equipos y 50 jugadores (sin partidos ni ligas históricas). Nunca debe ejecutarse en producción.
+Para un reset rápido durante el desarrollo, **`npm run reseed`** borra los datos deportivos (ligas, equipos, jugadores, partidos, inscripciones y planteles; conserva usuarios y catálogos) y recrea una única liga activa con 10 equipos y 50 jugadores, sin partidos ni ligas históricas. Nunca debe ejecutarse en producción (el script aborta si `NODE_ENV=production`).
 
 ---
 
@@ -324,4 +325,4 @@ Devuelve los datos del equipo, sus `Participacions` (una por liga con las estad�
 ### Revertir un resultado
 
 - **Re-carga**: `POST /api/partidos/:id/resultado` sobre un partido ya jugado revierte las stats anteriores y aplica las nuevas en una sola transacción (`partidosJugados` no se incrementa).
-- **A pendiente**: `DELETE /api/partidos/:id/resultado` revierte el marcador a `null` y descuenta las estadísticas de la tabla, dejando el partido nuevamente editable.
+- **A pendiente**: `DELETE /api/partidos/:id/resultado` revierte el marcador a `null`, descuenta las estadísticas de la tabla y elimina las estadísticas individuales del partido, dejándolo nuevamente editable. En playoffs, si la ronda siguiente ya fue generada, responde 409 hasta que se reviertan primero los partidos de esa ronda.
