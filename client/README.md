@@ -48,6 +48,8 @@ La URL base de la API se toma de `VITE_API_URL` y, si no está definida, usa `ht
 cp .env.example .env    # editar VITE_API_URL si el backend no está en localhost:3000
 ```
 
+> **Windows:** `cp` es sintaxis Unix; en PowerShell usar `Copy-Item .env.example .env` (o `copy` en cmd), o correr el comando desde Git Bash / WSL.
+
 Las variables deben tener el prefijo `VITE_` para que Vite las exponga al cliente.
 
 ---
