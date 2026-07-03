@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react'
-import { getPartidos } from '@/lib/api'
+import { getPartidos, getLigas } from '@/lib/api'
 import { MatchCardSkeleton } from '@/components/MatchCardSkeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { MatchCard } from '@/components/MatchCard'
 import { useDocumentTitle } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function Partidos() {
   useDocumentTitle('Partidos')
   const [matches, setMatches] = useState([])
+  const [ligas, setLigas] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('todos') // 'todos', 'pendiente', 'jugado'
+  const [ligaFilter, setLigaFilter] = useState('todas')
+
+  useEffect(() => {
+    getLigas().then(setLigas).catch(() => {})
+  }, [])
 
   const fetchMatches = () => {
     setLoading(true)
     setError(null)
-    const fetchFilter = filter === 'todos' ? {} : { estado: filter }
+    const fetchFilter = {
+      ...(filter === 'todos' ? {} : { estado: filter }),
+      ...(ligaFilter === 'todas' ? {} : { idLiga: ligaFilter }),
+    }
     getPartidos(fetchFilter)
       .then(data => {
         setMatches(data)
@@ -29,7 +39,7 @@ export function Partidos() {
 
   useEffect(() => {
     fetchMatches()
-  }, [filter])
+  }, [filter, ligaFilter])
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-12 md:py-16 animate-in fade-in duration-500">
@@ -42,6 +52,16 @@ export function Partidos() {
           </div>
         </div>
         
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+        <Select value={ligaFilter} onValueChange={setLigaFilter}>
+          <SelectTrigger className="w-full sm:w-52"><SelectValue placeholder="Liga" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas las ligas</SelectItem>
+            {ligas.map(l => (
+              <SelectItem key={l.idLiga} value={String(l.idLiga)}>{l.nombre}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex bg-[#18181b] border border-[#27272a] rounded-lg p-1 overflow-x-auto no-scrollbar w-full md:w-auto shadow-sm">
           <button
             onClick={() => setFilter('todos')}
@@ -67,6 +87,7 @@ export function Partidos() {
           >
             Jugados
           </button>
+        </div>
         </div>
       </div>
 
