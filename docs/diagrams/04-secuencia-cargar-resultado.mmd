@@ -6,7 +6,7 @@ sequenceDiagram
     participant Ctrl as partidoController
     participant DB as MySQL
 
-    Admin->>API: POST /api/partidos/:id/resultado<br/>{puntosLocal, puntosVisitante}
+    Admin->>API: POST /api/partidos/:id/resultado<br/>{puntosLocal, puntosVisitante, estadisticas?}
     API->>Auth: verificar Bearer token
     Auth-->>API: req.user inyectado
     API->>Ctrl: cargarResultado(req)
@@ -15,21 +15,33 @@ sequenceDiagram
     Ctrl->>DB: BEGIN TRANSACTION
     Ctrl->>DB: SELECT partido FOR UPDATE
     DB-->>Ctrl: partido bloqueado
-    Ctrl->>DB: SELECT equipoLocal FOR UPDATE
-    Ctrl->>DB: SELECT equipoVisitante FOR UPDATE
-    DB-->>Ctrl: equipos bloqueados
 
-    alt resultado anterior existe (re-carga)
-        Ctrl->>DB: UPDATE equipos (revertir stats anteriores)
+    alt fase de liga
+        Ctrl->>DB: SELECT Participacion (local y visitante) FOR UPDATE
+        DB-->>Ctrl: participaciones bloqueadas
+        opt resultado anterior existe (re-carga)
+            Ctrl->>DB: UPDATE participaciones (revertir stats anteriores)
+        end
     end
 
     Ctrl->>DB: UPDATE partido (nuevos puntos)
-    Ctrl->>DB: UPDATE equipos (sumar nuevas stats)
+
+    alt fase de liga
+        Ctrl->>DB: UPDATE participaciones (sumar nuevas stats)
+    end
+
+    opt body incluye estadisticas[]
+        Ctrl->>DB: DELETE + INSERT EstadisticaJugadorPartido
+    end
+
+    opt fase de playoff completa
+        Ctrl->>DB: INSERT partidos de la ronda siguiente
+    end
 
     alt error en cualquier paso
         Ctrl->>DB: ROLLBACK
-        Ctrl-->>Admin: 500 — estado inalterado
+        Ctrl-->>Admin: 4xx/500 — estado inalterado
     else éxito
         Ctrl->>DB: COMMIT
-        Ctrl-->>Admin: 200 — partido + stats actualizadas
+        Ctrl-->>Admin: 200 — partido + stats + warnings
     end

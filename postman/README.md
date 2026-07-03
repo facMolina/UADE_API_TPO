@@ -1,14 +1,19 @@
 # Colección Postman — API Liga de Básquet
 
-Colección end-to-end para verificar que la app esté levantada, hacer login, probar el CRUD de los 6 recursos y validar reglas de negocio (auth, validaciones Zod, conflictos, partidos con resultado, etc).
+Colección end-to-end para verificar que la app esté levantada, hacer login, probar el CRUD de los recursos base y validar reglas de negocio (auth, validaciones Zod, conflictos, partidos con resultado, etc).
 
-**Cobertura**: 8 folders, 80 requests, 124 assertions automáticas.
+> ⚠️ **La colección está desactualizada respecto de la API actual.** Fue generada contra el modelo de datos previo (5 entidades: Liga/Equipo/Jugador/Partido/Usuario) y **todavía no refleja el refactor** a temporadas/categorías/estadios/planteles/participaciones ni las fases de liga/playoffs. En concreto:
+>
+> - Requests que asumen la forma vieja **fallarán** contra el backend actual: crear partido con `lugar` (hoy usa `idLiga` + `idEstadio`), crear equipo con `idLiga`, jugador con `categoria`, y `GET /clasificacion` sin `idLiga` (hoy es obligatorio y devuelve `{ liga, tabla }`).
+> - **No hay cobertura** de: `/temporadas`, `/categorias`, `/estadios`, `/ligas/:id/participaciones`, `/ligas/:id/plantel`, `/ligas/:id/fixture`, `/ligas/:id/playoffs`, `/ligas/:id/clonar`, `/ligas/:id/finalizar`, `/clasificacion/rankings` ni `DELETE /partidos/:id/resultado`.
+>
+> Regenerar la colección con `_generate.js` para el modelo actual es **trabajo pendiente** (issue aparte). La [API Reference del README raíz](../README.md#api-reference) es la fuente de verdad del contrato actual.
 
 ---
 
 ## Archivos
 
-- `liga-basquet.postman_collection.json` — colección Postman v2.1 (sidecar exportado, este es el que importás en Postman / consume Newman)
+- `liga-basquet.postman_collection.json` — colección Postman v2.1 (sidecar exportado; el que importás en Postman / consume Newman)
 - `liga-basquet.postman_environment.json` — environment local (`baseUrl`, credenciales admin)
 - `_generate.js` — script Node que regenera ambos sidecars a partir de plantillas internas
 - `collections/Liga Básquet — API completa/` — spec-as-code (YAMLs por request) que usa Postman desktop. No se importan a Newman directamente; el sidecar v2.1 es la fuente para CLI.
@@ -32,7 +37,7 @@ El workspace de Postman está declarado en `.postman/resources.yaml`.
 ### En Postman (UI)
 1. **Import** → seleccionar `liga-basquet.postman_collection.json` y `liga-basquet.postman_environment.json`.
 2. En el dropdown de environments (arriba a la derecha) → seleccionar `liga-basquet (local)`.
-3. Click derecho sobre la colección → **Run collection** → **Run Liga Básquet — API completa**. Todos los requests deben pasar (verde).
+3. Click derecho sobre la colección → **Run collection**.
 
 ### Por CLI con Newman
 ```bash
@@ -43,51 +48,30 @@ Exit code `0` = todos los assertions OK.
 
 ---
 
-## Estructura de la colección
+## Estructura de la colección (cobertura histórica — API previa)
 
 | Folder | Cubre |
 |--------|-------|
 | 0. Smoke Test | `GET /health` |
-| 1. Auth | login OK + 7 fallos (body inválido, credenciales mal, sin token, header malformado, token inválido) |
+| 1. Auth | login OK + fallos (body inválido, credenciales mal, sin token, header malformado, token inválido) |
 | 2. Ligas (CRUD) | POST/GET/PUT/DELETE + fallos 400/401/404 |
-| 3. Equipos (CRUD) | crea 3 equipos (local/visitante/tercero) + fallos: 401, body vacío, sin entrenador, mass assignment, nombre duplicado (409), update vacío, 404 |
-| 4. Jugadores (CRUD) | con/sin idEquipo, reasignar, desasignar + fallos: idEquipo inexistente, no entero, 404 |
-| 5. Partidos | crea 2 partidos + fallos: local==visitante, equipos inexistentes, fecha/hora mal formateadas, equipo con partidos no se borra (409 RESTRICT) |
-| 6. Resultado | primera carga, re-carga (revierte stats), empate + fallos: puntaje negativo/no entero, partido con resultado no se modifica/borra |
-| 7. Clasificación | público, valida campos esperados y orden por puntosTotales |
+| 3. Equipos (CRUD) | crea equipos + fallos: 401, body vacío, sin entrenador, mass assignment, nombre duplicado (409), update vacío, 404 |
+| 4. Jugadores (CRUD) | alta/edición + fallos: no entero, 404 |
+| 5. Partidos | crea partidos + fallos: local==visitante, equipos inexistentes, fecha/hora mal formateadas, RESTRICT (409) |
+| 6. Resultado | primera carga, re-carga (revierte stats), empate + fallos: puntaje negativo/no entero |
+| 7. Clasificación | público, valida campos y orden |
+
+> Las columnas anteriores describen la colección **tal como está**. Varias assertions asumen la forma de respuesta previa al refactor y deben revisarse al regenerarla.
 
 Convención de nombres:
 - `[OK] METHOD path` — caso feliz, espera 2xx
-- `[FAIL 4xx] METHOD path` — caso que debe fallar, espera el status code de error indicado
+- `[FAIL 4xx] METHOD path` — caso que debe fallar, espera el status code indicado
 
 ---
 
 ## IDs dinámicos (variables de colección)
 
-La colección NO asume IDs fijos del seed. Cada POST extrae el ID del response (`pm.collectionVariables.set(...)`) y lo reusa en los requests siguientes:
-
-| Variable | Origen |
-|----------|--------|
-| `token` | login |
-| `idLiga` | POST /ligas |
-| `idEquipoLocal`, `idEquipoVisitante`, `idEquipoTercero` | POST /equipos |
-| `idJugador` | POST /jugadores |
-| `idPartido`, `idPartido2` | POST /partidos |
-
-Los nombres de los equipos incluyen `{{$timestamp}}` (variable dinámica de Postman) para evitar 409 de duplicado al re-correr la colección.
-
----
-
-## Re-ejecución
-
-La colección deja datos en la DB (ligas, equipos, jugadores, 1 partido con resultado). Para correrla de cero sin acumulación:
-
-```bash
-mysql -u root -e "DROP DATABASE liga_basquet; CREATE DATABASE liga_basquet;"
-cd server && npm run seed   # vuelve a crear admin + liga
-```
-
-Sin esto, las re-ejecuciones igual deberían pasar gracias a `{{$timestamp}}` en nombres de equipo, pero la DB se llena con datos de prueba.
+La colección NO asume IDs fijos del seed: cada POST extrae el ID del response (`pm.collectionVariables.set(...)`) y lo reusa. Los nombres de equipo incluyen `{{$timestamp}}` para evitar 409 de duplicado al re-correr.
 
 ---
 
@@ -95,7 +79,7 @@ Sin esto, las re-ejecuciones igual deberían pasar gracias a `{{$timestamp}}` en
 
 | Síntoma | Diagnóstico |
 |---------|-------------|
-| `[OK] ...` con 4xx/5xx | Bug en el backend o el test asume una shape de response que cambió. Comparar con el response real (`curl ...` directo). |
+| `[OK] ...` con 4xx/5xx | La colección asume la API previa (ver aviso arriba) o hay un bug. Comparar con el response real (`curl ...`). |
 | `[FAIL 4xx] ...` con 200 | Regresión: el backend dejó de validar algo que antes validaba. |
 | 401 generalizado | El token expiró (12h) o el extract del login falló. Re-correr desde el folder `1. Auth`. |
-| 500 con "Unknown column" en logs | DB con schema viejo. Drop y recrear (ver sección anterior). |
+| 500 con "Unknown column" en logs | DB con schema viejo. Drop y recrear (ver Pre-requisitos). |
