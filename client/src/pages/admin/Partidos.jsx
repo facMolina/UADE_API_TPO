@@ -10,6 +10,8 @@ import {
   ClipboardEdit,
   MapPin,
   Search,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react'
 import {
   getPartidos,
@@ -104,6 +106,8 @@ export function AdminPartidos() {
   const [estadoFilter, setEstadoFilter] = useState('todos')
   const [ligaFilter, setLigaFilter] = useState('todas')
   const [equipoFilter, setEquipoFilter] = useState('')
+  const [ordenFecha, setOrdenFecha] = useState('desc')
+  const [visibleCount, setVisibleCount] = useState(20)
 
   // Modal crear/editar
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -162,7 +166,14 @@ export function AdminPartidos() {
       if (!local.includes(q) && !visitante.includes(q)) return false
     }
     return true
-  }), [partidos, estadoFilter, ligaFilter, equipoFilter])
+  }).sort((a, b) => {
+    const cmp = new Date(a.fecha) - new Date(b.fecha)
+    return ordenFecha === 'asc' ? cmp : -cmp
+  }), [partidos, estadoFilter, ligaFilter, equipoFilter, ordenFecha])
+
+  useEffect(() => { setVisibleCount(20) }, [estadoFilter, ligaFilter, equipoFilter, ordenFecha])
+
+  const visibles = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount])
 
   const loadEquiposDeLiga = useCallback((idLiga) => {
     setLoadingEquipos(true)
@@ -409,8 +420,8 @@ export function AdminPartidos() {
     } else if (e.key === 'Tab' && field === 'visitante') {
       // Tab from visitante: save and move to next partido
       e.preventDefault()
-      const idx = filtered.findIndex(p => p.idPartido === partido.idPartido)
-      const nextPartido = idx !== -1 && idx < filtered.length - 1 ? filtered[idx + 1] : null
+      const idx = visibles.findIndex(p => p.idPartido === partido.idPartido)
+      const nextPartido = idx !== -1 && idx < visibles.length - 1 ? visibles[idx + 1] : null
       commitInlineEdit(partido, nextPartido)
     }
   }
@@ -478,7 +489,16 @@ export function AdminPartidos() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Fecha</TableHead>
+                <TableHead>
+                  <button
+                    onClick={() => setOrdenFecha(o => o === 'asc' ? 'desc' : 'asc')}
+                    className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
+                    title="Ordenar por fecha"
+                  >
+                    Fecha
+                    {ordenFecha === 'asc' ? <ArrowUp className="size-3.5" /> : <ArrowDown className="size-3.5" />}
+                  </button>
+                </TableHead>
                 <TableHead>Partido</TableHead>
                 <TableHead className="text-center">Resultado</TableHead>
                 <TableHead className="hidden md:table-cell">Liga</TableHead>
@@ -527,7 +547,7 @@ export function AdminPartidos() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filtered.map((partido) => {
+                visibles.map((partido) => {
                   const jugado = partido.puntosLocal !== null
                   const isEditing = editingId === partido.idPartido
                   const isSaving = isEditing && savingInline
@@ -646,10 +666,17 @@ export function AdminPartidos() {
       </Card>
 
       {!loading && filtered.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {filtered.length} partido{filtered.length !== 1 ? 's' : ''}
-          {filtered.length !== partidos.length && ` (de ${partidos.length})`}
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+          <p className="text-sm text-muted-foreground">
+            Mostrando {visibles.length} de {filtered.length} partido{filtered.length !== 1 ? 's' : ''}
+            {filtered.length !== partidos.length && ` (de ${partidos.length} en total)`}
+          </p>
+          {visibleCount < filtered.length && (
+            <Button variant="outline" size="sm" onClick={() => setVisibleCount(c => c + 20)}>
+              Cargar más
+            </Button>
+          )}
+        </div>
       )}
 
       {/* Modal crear/editar partido */}
