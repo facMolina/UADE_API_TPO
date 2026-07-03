@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Trophy, ListOrdered, CalendarDays, ChevronDown, Search, ClipboardEdit, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Users, User, Plus, Trash2, Loader2, Lock, Check, Trophy, ListOrdered, CalendarDays, ChevronDown, Search, ExternalLink } from 'lucide-react'
 import {
   getLigaById,
   getParticipaciones,
@@ -17,7 +17,6 @@ import {
   quitarDelPlantel,
   generarFaseLiga,
   generarPlayoffs,
-  cargarResultado,
 } from '@/lib/api'
 import { useDocumentTitle } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -29,14 +28,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -144,43 +135,6 @@ export function AdminLigaDetalle() {
 
   const partidosPlayoff = useMemo(() => partidos.filter(p => p.fase && p.fase !== 'liga'), [partidos])
   const partidosLiga = useMemo(() => partidos.filter(p => !p.fase || p.fase === 'liga'), [partidos])
-
-  // Carga rápida de resultado (solo marcador) desde el detalle de liga. La
-  // edición completa con estadísticas por jugador vive en /admin/partidos.
-  const [resultTarget, setResultTarget] = useState(null)
-  const [resultForm, setResultForm] = useState({ ptsLocal: '', ptsVisitante: '' })
-  const [resultError, setResultError] = useState(null)
-  const [savingResult, setSavingResult] = useState(false)
-
-  const openResult = (p) => {
-    setResultTarget(p)
-    setResultForm({
-      ptsLocal: p.puntosLocal != null ? String(p.puntosLocal) : '',
-      ptsVisitante: p.puntosVisitante != null ? String(p.puntosVisitante) : '',
-    })
-    setResultError(null)
-  }
-
-  const handleSaveResult = async () => {
-    const pl = Number(resultForm.ptsLocal)
-    const pv = Number(resultForm.ptsVisitante)
-    if (resultForm.ptsLocal === '' || resultForm.ptsVisitante === '' || !Number.isInteger(pl) || !Number.isInteger(pv) || pl < 0 || pv < 0) {
-      setResultError('Ingresá dos puntajes válidos (enteros ≥ 0).')
-      return
-    }
-    setSavingResult(true)
-    setResultError(null)
-    try {
-      await cargarResultado(resultTarget.idPartido, pl, pv)
-      toast.success('Resultado cargado')
-      setResultTarget(null)
-      load()
-    } catch (err) {
-      setResultError(err.message)
-    } finally {
-      setSavingResult(false)
-    }
-  }
 
   const equiposDisponibles = useMemo(() => {
     const inscriptos = new Set(participaciones.map(p => p.idEquipo))
@@ -830,7 +784,6 @@ export function AdminLigaDetalle() {
                       <TableHead>Partido</TableHead>
                       <TableHead>Fase</TableHead>
                       <TableHead>Estado</TableHead>
-                      <TableHead className="text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -849,12 +802,6 @@ export function AdminLigaDetalle() {
                           <TableCell><Badge variant="outline">{FASE_LABEL[p.fase] || 'Liga'}</Badge></TableCell>
                           <TableCell>
                             <Badge variant={jugado ? 'secondary' : 'outline'}>{jugado ? 'Jugado' : 'Pendiente'}</Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button variant="ghost" size="sm" onClick={() => openResult(p)}>
-                              <ClipboardEdit />
-                              {jugado ? 'Modificar' : 'Cargar'}
-                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -1008,53 +955,6 @@ export function AdminLigaDetalle() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Carga rápida de resultado (solo marcador) */}
-      <Dialog open={!!resultTarget} onOpenChange={(open) => !open && !savingResult && setResultTarget(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{resultTarget?.puntosLocal !== null ? 'Modificar resultado' : 'Cargar resultado'}</DialogTitle>
-            <DialogDescription>
-              {resultTarget && `${resultTarget.equipoLocal?.nombre} vs ${resultTarget.equipoVisitante?.nombre}`}
-              {' · '}Para editar estadísticas por jugador, usá "Gestionar partidos".
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center justify-center gap-4 py-2">
-            <div className="flex-1 space-y-2 text-center">
-              <Label className="block truncate">{resultTarget?.equipoLocal?.nombre}</Label>
-              <Input
-                type="number" min={0} inputMode="numeric"
-                value={resultForm.ptsLocal}
-                onChange={e => setResultForm(f => ({ ...f, ptsLocal: e.target.value }))}
-                className="text-center text-lg font-bold"
-                autoFocus disabled={savingResult}
-              />
-            </div>
-            <span className="text-muted-foreground pt-6">-</span>
-            <div className="flex-1 space-y-2 text-center">
-              <Label className="block truncate">{resultTarget?.equipoVisitante?.nombre}</Label>
-              <Input
-                type="number" min={0} inputMode="numeric"
-                value={resultForm.ptsVisitante}
-                onChange={e => setResultForm(f => ({ ...f, ptsVisitante: e.target.value }))}
-                className="text-center text-lg font-bold"
-                disabled={savingResult}
-              />
-            </div>
-          </div>
-          {resultError && (
-            <Badge variant="destructive" className="whitespace-normal text-left h-auto py-1.5">{resultError}</Badge>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setResultTarget(null)} disabled={savingResult}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={handleSaveResult} disabled={savingResult} className="font-semibold">
-              {savingResult && <Loader2 className="animate-spin" />}
-              Guardar resultado
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
