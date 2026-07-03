@@ -486,7 +486,11 @@ export function AdminLigaDetalle() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    participaciones.map(p => (
+                    [...participaciones]
+                      .sort((a, b) => b.puntosTotales - a.puntosTotales
+                        || b.diferenciaPuntos - a.diferenciaPuntos
+                        || b.puntosFavor - a.puntosFavor)
+                      .map(p => (
                       <TableRow key={p.idEquipo}>
                         <TableCell className="font-medium">{p.Equipo?.nombre}</TableCell>
                         <TableCell className="hidden sm:table-cell text-muted-foreground">{p.Equipo?.entrenador}</TableCell>
