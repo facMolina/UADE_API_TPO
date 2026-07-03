@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { MatchCard } from '@/components/MatchCard'
 import { MatchCardSkeleton } from '@/components/MatchCardSkeleton'
+import { MiniCalendar } from '@/components/MiniCalendar'
 import { useDocumentTitle } from '@/lib/utils'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -228,24 +229,35 @@ export function EquipoDetalle() {
                 <MatchCardSkeleton />
               </div>
             ) : team.partidosPendientes && team.partidosPendientes.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {team.partidosPendientes.map(match => {
-                  const isLocal = match.condicion === 'Local'
-                  const rival = isLocal ? match.equipoVisitante : match.equipoLocal
-                  const mappedMatch = {
-                    idPartido: match.idPartido,
-                    fase: match.fase,
-                    date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
-                    time: match.hora.substring(0, 5),
-                    localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    venue: match.Estadio?.nombre,
-                    homeScore: null,
-                    awayScore: null,
-                    isFinished: false
-                  }
-                  return <MatchCard key={match.idPartido} {...mappedMatch} />
-                })}
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <div className="xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {team.partidosPendientes.map(match => {
+                    const isLocal = match.condicion === 'Local'
+                    const rival = isLocal ? match.equipoVisitante : match.equipoLocal
+                    const mappedMatch = {
+                      idPartido: match.idPartido,
+                      fase: match.fase,
+                      date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
+                      time: match.hora.substring(0, 5),
+                      localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
+                      visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
+                      venue: match.Estadio?.nombre,
+                      homeScore: null,
+                      awayScore: null,
+                      isFinished: false
+                    }
+                    return <MatchCard key={match.idPartido} {...mappedMatch} />
+                  })}
+                </div>
+                <div className="xl:col-span-1">
+                  <MiniCalendar
+                    partidos={team.partidosPendientes.map(match => {
+                      const isLocal = match.condicion === 'Local'
+                      const rival = isLocal ? match.equipoVisitante : match.equipoLocal
+                      return { idPartido: match.idPartido, fecha: match.fecha, label: `vs ${rival.nombre}` }
+                    })}
+                  />
+                </div>
               </div>
             ) : (
               <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center">
