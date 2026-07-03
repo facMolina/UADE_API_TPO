@@ -1,7 +1,5 @@
 import { Link } from 'react-router-dom'
 
-const FOOTER_LINKS = ['Términos de Servicio', 'Política de Privacidad', 'Soporte Técnico']
-
 export function Footer() {
   const year = new Date().getFullYear()
   return (
@@ -11,14 +9,6 @@ export function Footer() {
           © {year} GESTIÓN DE LIGA DE BÁSQUET. PANEL PROFESIONAL.
         </span>
         <nav className="flex flex-wrap justify-center items-center gap-4 md:gap-6">
-          {FOOTER_LINKS.map((link) => (
-            <span
-              key={link}
-              className="text-[#71717a] text-sm"
-            >
-              {link}
-            </span>
-          ))}
           <Link
             to="/login"
             className="text-[#71717a]/70 text-sm hover:text-[#ffb599] transition-colors"

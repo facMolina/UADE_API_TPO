@@ -170,29 +170,29 @@ export function Clasificacion() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-2xl border border-[#27272a] bg-[#18181b] shadow-xl">
-            <table className="w-full text-sm text-left whitespace-nowrap min-w-[700px]">
+            <table className="w-full text-sm text-left whitespace-nowrap">
               <thead className="text-xs text-[#a1a1aa] uppercase bg-[#27272a]/40 border-b border-[#27272a]">
                 <tr>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-16">Pos</th>
-                  <th scope="col" className="px-6 py-5 font-semibold">Equipo</th>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-20">PTS</th>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-16">PJ</th>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-16">G</th>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-16">P</th>
-                  <th scope="col" className="px-6 py-5 font-semibold text-center w-20">DIF</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold text-center w-12 sm:w-16">Pos</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold">Equipo</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold text-center w-14 sm:w-20">PTS</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold text-center w-12 sm:w-16">PJ</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold text-center w-12 sm:w-16">G</th>
+                  <th scope="col" className="px-2 py-3 sm:px-6 sm:py-5 font-semibold text-center w-12 sm:w-16">P</th>
+                  <th scope="col" className="hidden sm:table-cell px-6 py-5 font-semibold text-center w-20">DIF</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#27272a]/50">
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
                     <tr key={`skeleton-${i}`} className="hover:bg-[#27272a]/10 transition-colors">
-                      <td className="px-6 py-4"><Skeleton className="h-6 w-6 rounded-full mx-auto" /></td>
-                      <td className="px-6 py-4"><div className="flex items-center gap-3"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-4 w-32" /></div></td>
-                      <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
-                      <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
-                      <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
-                      <td className="px-6 py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
-                      <td className="px-6 py-4"><Skeleton className="h-4 w-8 mx-auto" /></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><Skeleton className="h-6 w-6 rounded-full mx-auto" /></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><div className="flex items-center gap-3"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-4 w-32" /></div></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                      <td className="px-2 py-3 sm:px-6 sm:py-4"><Skeleton className="h-4 w-6 mx-auto" /></td>
+                      <td className="hidden sm:table-cell px-6 py-4"><Skeleton className="h-4 w-8 mx-auto" /></td>
                     </tr>
                   ))
                 ) : teams.length === 0 ? (
@@ -209,24 +209,24 @@ export function Clasificacion() {
                         key={team.idEquipo}
                         className={`hover:bg-[#27272a]/40 transition-colors ${isLeader ? 'bg-[#ffb599]/[0.03]' : ''}`}
                       >
-                        <td className="px-6 py-4 text-center">
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center">
                           <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full font-bold text-sm ${isLeader ? 'bg-[#ffb599] text-[#09090b] shadow-[0_0_10px_rgba(255,181,153,0.5)]' : 'text-[#a1a1aa] bg-[#27272a]/50'}`}>
                             {index + 1}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-medium text-[#fafafa]">
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 font-medium text-[#fafafa]">
                           <Link to={`/equipos/${team.idEquipo}`} className="hover:text-[#ffb599] transition-colors flex items-center gap-3 group">
-                            <div className="w-9 h-9 rounded-full bg-[#27272a] border border-[#3f3f46] group-hover:border-[#ffb599]/50 flex items-center justify-center text-xs font-bold text-[#a1a1aa] group-hover:text-[#ffb599] transition-colors shadow-sm">
+                            <div className="w-9 h-9 rounded-full bg-[#27272a] border border-[#3f3f46] group-hover:border-[#ffb599]/50 flex items-center justify-center text-xs font-bold text-[#a1a1aa] group-hover:text-[#ffb599] transition-colors shadow-sm shrink-0">
                               {team.nombre.substring(0, 2).toUpperCase()}
                             </div>
                             <span className="text-base">{team.nombre}</span>
                           </Link>
                         </td>
-                        <td className="px-6 py-4 text-center font-black text-lg text-[#ffb599]">{team.puntosTotales}</td>
-                        <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PJ}</td>
-                        <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PG}</td>
-                        <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">{team.PP}</td>
-                        <td className="px-6 py-4 text-center text-[#a1a1aa] font-medium">
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center font-black text-lg text-[#ffb599]">{team.puntosTotales}</td>
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-[#a1a1aa] font-medium">{team.PJ}</td>
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-emerald-400 font-medium">{team.PG}</td>
+                        <td className="px-2 py-3 sm:px-6 sm:py-4 text-center text-red-400 font-medium">{team.PP}</td>
+                        <td className="hidden sm:table-cell px-6 py-4 text-center text-[#a1a1aa] font-medium">
                           <span className={`px-2 py-1 rounded text-xs font-bold ${team.diferenciaPuntos > 0 ? 'text-emerald-400 bg-emerald-400/10' : team.diferenciaPuntos < 0 ? 'text-red-400 bg-red-400/10' : 'text-[#a1a1aa] bg-[#27272a]/50'}`}>
                             {team.diferenciaPuntos > 0 ? `+${team.diferenciaPuntos}` : team.diferenciaPuntos}
                           </span>

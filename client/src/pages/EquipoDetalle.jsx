@@ -1,19 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getEquipoById, getPlantel } from '@/lib/api'
+import { getEquipoById, getPlantel, getClasificacion } from '@/lib/api'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage } from '@/components/ui/error-message'
 import { MatchCard } from '@/components/MatchCard'
 import { MatchCardSkeleton } from '@/components/MatchCardSkeleton'
+import { MiniCalendar } from '@/components/MiniCalendar'
 import { useDocumentTitle } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export function EquipoDetalle() {
   const { id } = useParams()
   const [team, setTeam] = useState(null)
-  const [stats, setStats] = useState(null)
-  const [roster, setRoster] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+
+  // Temporada elegida (una liga = una temporada+categoría para este equipo)
+  const [idLigaSel, setIdLigaSel] = useState(null)
+  const [roster, setRoster] = useState([])
+  const [posicion, setPosicion] = useState(null)
+  const [loadingTemporada, setLoadingTemporada] = useState(false)
 
   useDocumentTitle(team ? team.nombre : 'Cargando Equipo')
 
@@ -21,17 +27,10 @@ export function EquipoDetalle() {
     setLoading(true)
     setError(null)
     getEquipoById(id)
-      .then(async data => {
-        // Las stats viven en Participacion (una por liga); tomamos la liga activa.
-        const part = data.Participacions?.find(p => p.Liga?.estado === 'activa') || data.Participacions?.[0] || null
-        let plantel = []
-        if (part) {
-          const entries = await getPlantel(part.idLiga)
-          plantel = entries.filter(e => e.idEquipo === Number(id)).map(e => ({ ...e.Jugador, numero: e.numero }))
-        }
+      .then(data => {
         setTeam(data)
-        setStats(part)
-        setRoster(plantel)
+        const activa = data.Participacions?.find(p => p.Liga?.estado === 'activa') || data.Participacions?.[0] || null
+        setIdLigaSel(activa ? activa.idLiga : null)
         setLoading(false)
       })
       .catch(err => {
@@ -43,6 +42,37 @@ export function EquipoDetalle() {
   useEffect(() => {
     fetchTeam()
   }, [id])
+
+  // Participacion (stats de esa temporada) del equipo en la liga elegida
+  const stats = useMemo(
+    () => team?.Participacions?.find(p => p.idLiga === idLigaSel) || null,
+    [team, idLigaSel],
+  )
+
+  // Al cambiar de temporada: recomponer plantel de esa liga + posición en su tabla
+  useEffect(() => {
+    if (!idLigaSel) {
+      setRoster([])
+      setPosicion(null)
+      return
+    }
+    setLoadingTemporada(true)
+    Promise.all([
+      getPlantel(idLigaSel).then(entries =>
+        entries.filter(e => e.idEquipo === Number(id)).map(e => ({ ...e.Jugador, numero: e.numero }))
+      ),
+      getClasificacion(idLigaSel).then(clas => {
+        const idx = clas.tabla.findIndex(t => t.idEquipo === Number(id))
+        return idx === -1 ? null : { puesto: idx + 1, total: clas.tabla.length }
+      }),
+    ])
+      .then(([plantel, pos]) => {
+        setRoster(plantel)
+        setPosicion(pos)
+        setLoadingTemporada(false)
+      })
+      .catch(() => setLoadingTemporada(false))
+  }, [idLigaSel, id])
 
   if (error && !loading) {
     return (
@@ -121,9 +151,37 @@ export function EquipoDetalle() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
         {/* Plantel (Jugadores) */}
         <div className="lg:col-span-1">
-          <h2 className="text-2xl font-bold text-[#fafafa] mb-6 border-b border-[#27272a]/50 pb-3">Plantel</h2>
-          
-          {loading ? (
+          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <h2 className="text-2xl font-bold text-[#fafafa]">Plantel</h2>
+            {!loading && team?.Participacions?.length > 0 && (
+              <Select value={idLigaSel ? String(idLigaSel) : ''} onValueChange={v => setIdLigaSel(Number(v))}>
+                <SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Temporada" /></SelectTrigger>
+                <SelectContent>
+                  {team.Participacions.map(p => (
+                    <SelectItem key={p.idLiga} value={String(p.idLiga)}>
+                      {p.Liga?.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {!loading && (
+            <div className="mb-6 pb-6 border-b border-[#27272a]/50">
+              {loadingTemporada ? (
+                <Skeleton className="h-5 w-40" />
+              ) : posicion ? (
+                <p className="text-sm text-[#a1a1aa]">
+                  <span className="font-bold text-[#ffb599]">{posicion.puesto}°</span> de {posicion.total} · {stats?.puntosTotales ?? 0} PTS
+                </p>
+              ) : (
+                <p className="text-sm text-[#71717a]">Sin datos de posición para esta temporada.</p>
+              )}
+            </div>
+          )}
+
+          {loading || loadingTemporada ? (
             <ul className="space-y-3">
               {Array.from({ length: 5 }).map((_, i) => (
                 <li key={i} className="bg-[#18181b] border border-[#27272a] rounded-xl p-4">
@@ -171,24 +229,35 @@ export function EquipoDetalle() {
                 <MatchCardSkeleton />
               </div>
             ) : team.partidosPendientes && team.partidosPendientes.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {team.partidosPendientes.map(match => {
-                  const isLocal = match.condicion === 'Local'
-                  const rival = isLocal ? match.equipoVisitante : match.equipoLocal
-                  const mappedMatch = {
-                    idPartido: match.idPartido,
-                    fase: match.fase,
-                    date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
-                    time: match.hora.substring(0, 5),
-                    localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
-                    venue: match.Estadio?.nombre,
-                    homeScore: null,
-                    awayScore: null,
-                    isFinished: false
-                  }
-                  return <MatchCard key={match.idPartido} {...mappedMatch} />
-                })}
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                <div className="xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  {team.partidosPendientes.map(match => {
+                    const isLocal = match.condicion === 'Local'
+                    const rival = isLocal ? match.equipoVisitante : match.equipoLocal
+                    const mappedMatch = {
+                      idPartido: match.idPartido,
+                      fase: match.fase,
+                      date: new Date(`${match.fecha}T${match.hora}`).toLocaleDateString('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase(),
+                      time: match.hora.substring(0, 5),
+                      localTeam: isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
+                      visitorTeam: !isLocal ? { initials: team.nombre.substring(0, 2).toUpperCase(), name: team.nombre } : { initials: rival.nombre.substring(0, 2).toUpperCase(), name: rival.nombre },
+                      venue: match.Estadio?.nombre,
+                      homeScore: null,
+                      awayScore: null,
+                      isFinished: false
+                    }
+                    return <MatchCard key={match.idPartido} {...mappedMatch} />
+                  })}
+                </div>
+                <div className="xl:col-span-1">
+                  <MiniCalendar
+                    partidos={team.partidosPendientes.map(match => {
+                      const isLocal = match.condicion === 'Local'
+                      const rival = isLocal ? match.equipoVisitante : match.equipoLocal
+                      return { idPartido: match.idPartido, fecha: match.fecha, label: `vs ${rival.nombre}` }
+                    })}
+                  />
+                </div>
               </div>
             ) : (
               <div className="bg-[#18181b] border border-[#27272a] rounded-xl p-8 text-center">
